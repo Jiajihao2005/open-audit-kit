@@ -94,7 +94,7 @@ src_file, src_sheet, src_row
   "company": "示例科技有限公司",
   "period": "2026-07",
   "voucher": "记-007",
-  "location": {"file": "ledger-2026-07.xlsx", "sheet": "序时账", "rows": [13, 14]},
+  "location": {"file": "ledger-2026-07.xlsx", "sheet": "序时账", "rows": [15, 16]},
   "evidence": "E000013：管理费用—服务费 借 2000.00 / 贷 0.00；…"
 }
 ```
