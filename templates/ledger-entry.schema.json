@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Jiajihao2005/open-audit-kit/blob/main/templates/ledger-entry.schema.json",
+  "title": "标准分录行 / ledger entry template (v0.1)",
+  "description": "序时账落成的标准分录行：一行 = 最细的一条分录。任何汇总都只是它的视图。",
+  "type": "object",
+  "required": [
+    "entry_id",
+    "company",
+    "period",
+    "date",
+    "voucher",
+    "line",
+    "summary",
+    "account_code",
+    "account_name",
+    "debit",
+    "credit",
+    "src_file",
+    "src_sheet",
+    "src_row"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "entry_id": {
+      "type": "string",
+      "pattern": "^E[0-9]{6}$"
+    },
+    "company": {
+      "type": "string"
+    },
+    "period": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}$"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "voucher": {
+      "type": "string",
+      "minLength": 1,
+      "description": "规范化后的凭证号，如 记-012"
+    },
+    "line": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "同一张凭证里，按原始行序的分录序号（从 1 起）"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "account_code": {
+      "type": "string"
+    },
+    "account_name": {
+      "type": "string"
+    },
+    "debit": {
+      "$ref": "#/$defs/amount"
+    },
+    "credit": {
+      "$ref": "#/$defs/amount"
+    },
+    "aux": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "辅助核算：往来单位 / 部门 / 项目 / 人员……"
+    },
+    "src_file": {
+      "type": "string"
+    },
+    "src_sheet": {
+      "type": "string"
+    },
+    "src_row": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Excel 里的行号（1 基）"
+    }
+  },
+  "$defs": {
+    "amount": {
+      "type": "string",
+      "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+      "description": "金额字符串，单位元，两位小数"
+    }
+  }
+}

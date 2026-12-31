@@ -24,9 +24,10 @@ AI 审计最难的从来不是让模型「会说话」，而是让每一句结�
 | 工具 | 一句话 | 状态 |
 | --- | --- | --- |
 | [evidence-lint](tools/evidence-lint/) | 每条 finding 的引文，是否真在原文里？ | ✅ v0.1 |
+| [ledger-standard](tools/ledger-standard/) | 序时账 → 标准分录 / 还原凭证 / 科目汇总表 / 问题清单 | ✅ v0.1 |
+| [ledger-entry.schema.json](templates/ledger-entry.schema.json) | 标准分录行的固定模板 | ✅ v0.1 |
 | [templates/voucher.schema.json](templates/voucher.schema.json) | 记账凭证的固定模板（草案） | 🚧 draft |
 | voucher-extract | 凭证包 → 纯文本语料（PDF / OFD / XLSX / 图片 OCR） | 计划 |
-| rule-scan | 确定性的规则全量跑：借贷平衡、合计、日期、重复 | 计划 |
 | attachment-count | 「附件 N 件 M 张」与实际件数对账 | 计划 |
 | invoice-facts | 发票字段抽取 + 重复发票检测 | 计划 |
 | finding-deliver | 问题清单 → Excel + 问题凭证包 | 计划 |
@@ -34,7 +35,19 @@ AI 审计最难的从来不是让模型「会说话」，而是让每一句结�
 
 完整路线见 [docs/ROADMAP.md](docs/ROADMAP.md)，为什么这么定见 [docs/PRINCIPLES.md](docs/PRINCIPLES.md)。
 
-## 第一个工具：evidence-lint
+## 现在能用的：ledger-standard
+
+**序时账 xlsx 进 → 标准分录行、还原凭证、科目汇总表、问题清单出。**
+给一张 `mapping.json`（列到字段的翻译），全部由代码跑。
+
+```bash
+ledger-standard 序时账.xlsx --mapping mapping.json --out ledger-out
+```
+
+输出里有一张 **`issues.csv`**：每条都写着「哪个期间、哪张凭证、Excel 哪几行、什么问题、多严重、证据是什么」。
+这是最重要的交付物——标准表只是数据源。详见 [tools/ledger-standard/](tools/ledger-standard/)。
+
+## evidence-lint：引文回查
 
 AI 写审计发现时最爱干的事：把原文「意译」成一句更好看的话，然后放进「证据」一栏。
 在审计里，那不是证据，那是转述。

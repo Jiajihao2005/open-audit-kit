@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "company": "示例科技有限公司",
+  "sheet": "序时账",
+  "data_start_row": 3,
+  "columns": {
+    "date": "B",
+    "voucher_type": "C",
+    "voucher": "D",
+    "summary": "E",
+    "account_code": "F",
+    "account_name": "G",
+    "debit": "H",
+    "credit": "I",
+    "aux": {
+      "往来单位": "J",
+      "部门": "K"
+    }
+  },
+  "skip_rows_if_contains": ["合计", "本年累计", "期初余额"]
+}

@@ -5,5 +5,6 @@
 | 目录 | 状态 |
 | --- | --- |
 | [evidence-lint](evidence-lint/) | ✅ v0.1 |
+| [ledger-standard](ledger-standard/) | ✅ v0.1 |
 
 约定：一个工具只做一件事；README 里写清输入、输出、怎么算对；测试用标准库 `unittest`。

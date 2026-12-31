@@ -4,21 +4,24 @@
 
 - [x] 建立仓库，定下原则
 - [x] `evidence-lint` v0.1：把「引文是否在原文里」变成一个可退出码的检查
-- [x] `templates/voucher.schema.json` 记账凭证模板草案
-- [ ] GitHub Actions 跑通
-- [ ] 一组可公开的合成样例（已放 `tools/evidence-lint/examples/`）
+- [x] `ledger-standard` v0.1：序时账 xlsx → 标准分录行 / 还原凭证 / 科目汇总表 / 问题清单
+- [x] `templates/voucher.schema.json`、`templates/ledger-entry.schema.json`
+- [x] 合成样例（`tools/evidence-lint/examples/`、`tools/ledger-standard/examples/`）
+- [ ] GitHub Actions 跑通（token 缺 workflow scope，回头补）
 
-## Stage 1 — 把「抽凭深查」拆成四件小工具
+## Stage 1 — 数据入口：序时账 → 标准表
 
-0. **模板** —— `templates/`：把上传的账落成固定 JSON（先做记账凭证）。
-   `template-check` 按 schema 校验，报错要能指到字段。
-1. **`voucher-extract`** —— 输入一个凭证文件夹（记账凭证 + 附件：PDF / OFD / XLSX / 图片），
+- [x] **`ledger-standard`** v0.1 —— xlsx + mapping → 标准分录行 / 还原凭证 / 科目汇总表 / 问题清单
+  （12 条数据质量规则 + 2 条缺口提示：借贷不平、断号、摘要为空、金额/日期读不了……）
+- [ ] **`mapping-suggest`** —— AI 看表头 + 几行样例，提一份 mapping；人确认；
+  按「表头指纹」存下来，下次同格式 0 次 AI
+- [ ] **科目余额表勾稽** —— 期初 + 本期 = 期末；序时账汇总 vs 余额表
+- [ ] **格式变换** —— 「方向 + 金额」；多级表头 / 合并单元格；多公司 / 多 sheet
+- [ ] **`voucher-extract`** —— 输入一个凭证文件夹（记账凭证 + 附件：PDF / OFD / XLSX / 图片），
    输出统一的 `_ALL.txt` + 每个文件的哈希 + 抽取方式与页码；图片 OCR 可插拔，本地优先。
-2. **`rule-scan`** —— 确定性的规则全量跑：借贷平衡、合计 = 明细之和、附件件数对账、
-   日期先后、重复发票、跨期。
-3. **`invoice-facts`** —— 抽取发票号码、日期、购销方、金额、税额、品名；
+- [ ] **`invoice-facts`** —— 抽取发票号码、日期、购销方、金额、税额、品名；
    做重复发票号、连号检测。
-4. **`finding-deliver`** —— findings JSON → Excel + 问题凭证目录，每条都能带着证据回到原件。
+- [ ] **`finding-deliver`** —— findings JSON → Excel + 问题凭证目录，每条都能带着证据回到原件。
 
 每个工具做的最小验收：**给一个文件夹，出一条命令，得到一个能复核的结果。**
 规则筛完剩下的「需要思考的」，才交给 AI——见 [TEMPLATE-FIRST.md](TEMPLATE-FIRST.md)。

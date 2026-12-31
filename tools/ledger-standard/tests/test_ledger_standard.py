@@ -1,0 +1,313 @@
+import contextlib
+import csv
+import io
+import json
+import tempfile
+import unittest
+from decimal import Decimal
+from pathlib import Path
+
+from ledger_standard.cli import main
+from ledger_standard.core import (
+    MappingError,
+    analyse,
+    parse_amount,
+    parse_date,
+    split_voucher,
+    validate_mapping,
+    write_outputs,
+)
+
+
+def make_mapping(**overrides):
+    mapping = {
+        "version": 1,
+        "company": "示例科技有限公司",
+        "sheet": "序时账",
+        "data_start_row": 2,
+        "columns": {
+            "date": "B",
+            "voucher": "D",
+            "voucher_type": "C",
+            "summary": "E",
+            "account_code": "F",
+            "account_name": "G",
+            "debit": "H",
+            "credit": "I",
+            "aux": {"往来单位": "J", "部门": "K"},
+        },
+        "skip_rows_if_contains": ["合计", "本年累计"],
+    }
+    mapping.update(overrides)
+    return mapping
+
+
+def mkrow(date, vtype, vno, summary, code, name, debit, credit, party="", dept=""):
+    return ["", date, vtype, vno, summary, code, name, debit, credit, party, dept]
+
+
+CLEAN_ROWS = [
+    (2, mkrow("2026-07-02", "记", "001", "收到货款", "1002", "银行存款", "1000", "0", "示例客户", "")),
+    (3, mkrow("2026-07-02", "记", "001", "收到货款", "6001", "主营业务收入", "0", "1000", "示例客户", "")),
+    (4, mkrow("2026-07-05", "记", "002", "购买办公用品", "660201", "管理费用—办公费", "200", "0", "示例文具店", "行政部")),
+    (5, mkrow("2026-07-05", "记", "002", "购买办公用品", "1002", "银行存款", "0", "200", "示例文具店", "行政部")),
+]
+
+
+class ParseTest(unittest.TestCase):
+    def test_amount_variants(self):
+        self.assertEqual(parse_amount("1,234.56")[0], Decimal("1234.56"))
+        self.assertEqual(parse_amount("(1,000.00)")[0], Decimal("-1000.00"))
+        self.assertEqual(parse_amount("￥1，234.56")[0], Decimal("1234.56"))
+        self.assertEqual(parse_amount("-")[0], Decimal("0.00"))
+        self.assertEqual(parse_amount("")[0], Decimal("0.00"))
+        self.assertEqual(parse_amount(None)[0], Decimal("0.00"))
+        self.assertEqual(parse_amount("１２３.４５")[0], Decimal("123.45"))
+        self.assertIsNotNone(parse_amount("abc")[1])
+
+    def test_date_variants(self):
+        self.assertEqual(parse_date("2026-07-31")[0], "2026-07-31")
+        self.assertEqual(parse_date("2026/7/1")[0], "2026-07-01")
+        self.assertEqual(parse_date("2026年7月1日")[0], "2026-07-01")
+        self.assertEqual(parse_date("20260701")[0], "2026-07-01")
+        self.assertIsNotNone(parse_date("2026-13-01")[1])
+        self.assertIsNotNone(parse_date("")[1])
+
+    def test_voucher_split(self):
+        self.assertEqual(split_voucher("记-012"), ("记", 12))
+        self.assertEqual(split_voucher("记012"), ("记", 12))
+        self.assertEqual(split_voucher("12"), ("", 12))
+        self.assertEqual(split_voucher("记", "记"), ("记", None))
+
+
+class MappingTest(unittest.TestCase):
+    def test_clean_mapping_valid(self):
+        validate_mapping(make_mapping())
+
+    def test_missing_date_column(self):
+        mapping = make_mapping()
+        del mapping["columns"]["date"]
+        with self.assertRaises(MappingError):
+            validate_mapping(mapping)
+
+    def test_missing_account_columns(self):
+        mapping = make_mapping()
+        del mapping["columns"]["account_code"]
+        del mapping["columns"]["account_name"]
+        with self.assertRaises(MappingError):
+            validate_mapping(mapping)
+
+    def test_bad_column_letter(self):
+        mapping = make_mapping()
+        mapping["columns"]["debit"] = "999"
+        with self.assertRaises(MappingError):
+            validate_mapping(mapping)
+
+
+class AnalyseTest(unittest.TestCase):
+    def test_clean_ledger(self):
+        result = analyse(CLEAN_ROWS, make_mapping(), source_file="x.xlsx", source_sheet="序时账")
+        self.assertEqual(result.stats["entries"], 4)
+        self.assertEqual(result.stats["vouchers"], 2)
+        self.assertEqual(result.stats["accounts"], 3)
+        self.assertEqual({i["rule"] for i in result.issues}, {"GAP-001", "GAP-002"})
+        self.assertTrue(all(v["balanced"] for v in result.vouchers))
+        self.assertEqual([e["line"] for e in result.entries], [1, 2, 1, 2])
+
+    def test_summary_totals(self):
+        result = analyse(CLEAN_ROWS, make_mapping())
+        by_code = {row["account_code"]: row for row in result.summary}
+        self.assertEqual(by_code["1002"]["debit_total"], "1000.00")
+        self.assertEqual(by_code["1002"]["credit_total"], "200.00")
+        self.assertEqual(by_code["1002"]["lines"], 2)
+        self.assertEqual(by_code["6001"]["credit_total"], "1000.00")
+        self.assertEqual(by_code["660201"]["debit_total"], "200.00")
+
+    def test_unbalanced_voucher_and_gap(self):
+        rows = list(CLEAN_ROWS) + [
+            (6, mkrow("2026-07-08", "记", "004", "支付咨询费", "660202", "管理费用—咨询费", "500", "0", "示例咨询公司", "")),
+            (7, mkrow("2026-07-08", "记", "004", "支付咨询费", "1002", "银行存款", "0", "400", "示例咨询公司", "")),
+        ]
+        result = analyse(rows, make_mapping())
+        rules = [i["rule"] for i in result.issues]
+        self.assertIn("DQ-005", rules)
+        self.assertIn("DQ-010", rules)
+        unbalanced = [v for v in result.vouchers if not v["balanced"]]
+        self.assertEqual(len(unbalanced), 1)
+        self.assertEqual(unbalanced[0]["voucher"], "记-004")
+        self.assertEqual(result.stats["issues"]["high"], 1)
+        gap = next(i for i in result.issues if i["rule"] == "DQ-010")
+        self.assertIn("3", gap["detail"])
+
+    def test_skip_keyword_row_excluded_not_silent(self):
+        rows = list(CLEAN_ROWS) + [
+            (6, mkrow("2026-07-31", "", "", "合计", "", "", "1200", "1200", "", "")),
+        ]
+        result = analyse(rows, make_mapping())
+        self.assertEqual(result.stats["excluded_rows"], 1)
+        self.assertEqual(result.excluded[0]["keyword"], "合计")
+        self.assertEqual(result.stats["entries"], 4)
+
+    def test_invalid_amount_and_date_flagged(self):
+        rows = list(CLEAN_ROWS) + [
+            (6, mkrow("2026-07-09", "记", "003", "坏行", "660202", "管理费用", "abc", "0", "", "")),
+            (7, mkrow("2026-13-01", "记", "003", "坏行", "660202", "管理费用", "50", "0", "", "")),
+        ]
+        result = analyse(rows, make_mapping())
+        rules = [i["rule"] for i in result.issues]
+        self.assertIn("DQ-002", rules)
+        self.assertIn("DQ-001", rules)
+        self.assertEqual(result.stats["invalid_rows"], 2)
+        self.assertEqual(result.stats["entries"], 4)
+        self.assertEqual(len(result.vouchers), 2)
+        # 003 有无效行，不能算出一张“平”的凭证
+        self.assertNotIn("记-003", [v["voucher"] for v in result.vouchers])
+
+    def test_missing_voucher_and_missing_account(self):
+        rows = list(CLEAN_ROWS) + [
+            (6, mkrow("2026-07-09", "记", "", "无凭证号", "660202", "管理费用", "50", "0", "", "")),
+        ]
+        result = analyse(rows, make_mapping())
+        self.assertIn("DQ-003", [i["rule"] for i in result.issues])
+
+        rows = list(CLEAN_ROWS) + [
+            (6, mkrow("2026-07-09", "记", "003", "无科目", "", "", "50", "0", "", "")),
+        ]
+        result = analyse(rows, make_mapping())
+        self.assertIn("DQ-007", [i["rule"] for i in result.issues])
+
+    def test_both_sides_and_zero_amount(self):
+        rows = list(CLEAN_ROWS) + [
+            (6, mkrow("2026-07-09", "记", "003", "两边都填", "660202", "管理费用", "100", "100", "", "")),
+            (7, mkrow("2026-07-09", "记", "003", "两边都空", "1002", "银行存款", "0", "0", "", "")),
+        ]
+        result = analyse(rows, make_mapping())
+        rules = [i["rule"] for i in result.issues]
+        self.assertIn("DQ-004", rules)
+        self.assertIn("DQ-009", rules)
+
+    def test_missing_summary_and_date_mismatch(self):
+        rows = list(CLEAN_ROWS) + [
+            (6, mkrow("2026-07-09", "记", "003", "", "660202", "管理费用", "100", "0", "", "")),
+            (7, mkrow("2026-07-10", "记", "003", "跨日", "1002", "银行存款", "0", "100", "", "")),
+        ]
+        result = analyse(rows, make_mapping())
+        rules = [i["rule"] for i in result.issues]
+        self.assertIn("DQ-008", rules)
+        self.assertIn("DQ-006", rules)
+
+    def test_issue_ids_and_stats(self):
+        rows = list(CLEAN_ROWS) + [
+            (6, mkrow("2026-07-08", "记", "004", "支付咨询费", "660202", "管理费用—咨询费", "500", "0", "", "")),
+            (7, mkrow("2026-07-08", "记", "004", "支付咨询费", "1002", "银行存款", "0", "400", "", "")),
+        ]
+        result = analyse(rows, make_mapping())
+        self.assertTrue(all(issue["id"].startswith("ISS-") for issue in result.issues))
+        self.assertEqual(result.stats["issues_total"], len(result.issues))
+        self.assertEqual(result.period_summary[0]["period"], "2026-07")
+        self.assertGreater(result.period_summary[0]["issues_high"], 0)
+        self.assertIn("data_quality", {i["category"] for i in result.issues})
+
+
+class OutputTest(unittest.TestCase):
+    def test_write_outputs(self):
+        result = analyse(CLEAN_ROWS, make_mapping(), source_file="x.xlsx", source_sheet="序时账")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            write_outputs(result, out, source_file="x.xlsx")
+            for name in (
+                "standard_entries.csv",
+                "vouchers.json",
+                "subject_summary.csv",
+                "issues.csv",
+                "issues.json",
+                "period_summary.csv",
+                "excluded_rows.csv",
+                "run.json",
+            ):
+                self.assertTrue((out / name).exists(), name)
+
+            with (out / "standard_entries.csv").open(encoding="utf-8-sig") as handle:
+                entries = list(csv.DictReader(handle))
+            self.assertEqual(len(entries), 4)
+            self.assertEqual(entries[0]["entry_id"], "E000001")
+            self.assertEqual(entries[0]["src_row"], "2")
+            self.assertEqual(entries[0]["aux"], json.dumps({"往来单位": "示例客户"}, ensure_ascii=False))
+
+            issues = json.loads((out / "issues.json").read_text(encoding="utf-8"))
+            self.assertEqual(issues[0]["location"]["sheet"], "序时账")
+            self.assertIn("row", json.dumps(issues).lower())
+
+
+class CliTest(unittest.TestCase):
+    def _write_xlsx(self, path, rows):
+        from openpyxl import Workbook
+
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.title = "序时账"
+        sheet.append(["示例科技有限公司 2026年7月 序时账"])
+        sheet.append(["序号", "日期", "凭证类型", "凭证号", "摘要", "科目编码", "科目名称", "借方金额", "贷方金额", "往来单位", "部门"])
+        for row in rows:
+            sheet.append(row)
+        workbook.save(path)
+
+    def test_end_to_end_with_problems(self):
+        rows = [list(r) for _, r in CLEAN_ROWS] + [
+            mkrow("2026-07-08", "记", "004", "支付咨询费", "660202", "管理费用—咨询费", "500", "0", "", ""),
+            mkrow("2026-07-08", "记", "004", "支付咨询费", "1002", "银行存款", "0", "400", "", ""),
+            mkrow("2026-07-31", "", "", "合计", "", "", "1700", "1600", "", ""),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            xlsx = root / "序时账.xlsx"
+            self._write_xlsx(xlsx, rows)
+            mapping = make_mapping(data_start_row=3)
+            mapping_path = root / "mapping.json"
+            mapping_path.write_text(json.dumps(mapping, ensure_ascii=False), encoding="utf-8")
+            out = root / "out"
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = main([str(xlsx), "--mapping", str(mapping_path), "--out", str(out)])
+            self.assertEqual(code, 1)
+            self.assertIn("ledger-standard:", buf.getvalue())
+            issues = json.loads((out / "issues.json").read_text(encoding="utf-8"))
+            rules = [issue["rule"] for issue in issues]
+            self.assertIn("DQ-005", rules)
+            self.assertIn("DQ-010", rules)
+            # 合计行被跳过但留了记录
+            with (out / "excluded_rows.csv").open(encoding="utf-8-sig") as handle:
+                excluded = list(csv.DictReader(handle))
+            self.assertEqual(excluded[0]["keyword"], "合计")
+
+    def test_clean_exit_code_zero(self):
+        rows = [list(r) for _, r in CLEAN_ROWS]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            xlsx = root / "序时账.xlsx"
+            self._write_xlsx(xlsx, rows)
+            mapping = make_mapping(data_start_row=3)
+            mapping_path = root / "mapping.json"
+            mapping_path.write_text(json.dumps(mapping, ensure_ascii=False), encoding="utf-8")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                code = main([str(xlsx), "--mapping", str(mapping_path), "--out", str(root / "out")])
+            self.assertEqual(code, 0)
+
+    def test_missing_sheet_exit_two(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            xlsx = root / "序时账.xlsx"
+            self._write_xlsx(xlsx, [list(r) for _, r in CLEAN_ROWS])
+            mapping = make_mapping(data_start_row=3, sheet="不存在的sheet")
+            mapping_path = root / "mapping.json"
+            mapping_path.write_text(json.dumps(mapping, ensure_ascii=False), encoding="utf-8")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = main([str(xlsx), "--mapping", str(mapping_path), "--out", str(root / "out")])
+            self.assertEqual(code, 2)
+            self.assertIn("找不到 sheet", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

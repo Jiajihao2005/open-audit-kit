@@ -11,3 +11,7 @@
 ```bash
 PYTHONPATH=tools/evidence-lint/src python3 -m unittest discover -s tools/evidence-lint/tests -v
 ```
+
+```bash
+PYTHONPATH=tools/ledger-standard/src python3 -m unittest discover -s tools/ledger-standard/tests -v
+```
