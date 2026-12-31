@@ -5,6 +5,8 @@
 - [x] 建立仓库，定下原则
 - [x] `evidence-lint` v0.1：把「引文是否在原文里」变成一个可退出码的检查
 - [x] `ledger-standard` v0.1：序时账 xlsx → 标准分录行 / 还原凭证 / 科目汇总表 / 问题清单
+- [x] `balance-standard` v0.1：科目余额表 → 标准余额行 / 试算平衡 / 与序时账汇总对账
+- [x] `worksheet-builder` v0.1：默认审计底稿 12 个部分，可 `--include` / `--exclude`
 - [x] `templates/voucher.schema.json`、`templates/ledger-entry.schema.json`
 - [x] 合成样例（`tools/evidence-lint/examples/`、`tools/ledger-standard/examples/`）
 - [ ] GitHub Actions 跑通（token 缺 workflow scope，回头补）
@@ -13,10 +15,14 @@
 
 - [x] **`ledger-standard`** v0.1 —— xlsx + mapping → 标准分录行 / 还原凭证 / 科目汇总表 / 问题清单
   （12 条 DQ 规则 + 2 条缺口提示：借贷不平、断号、摘要为空、金额/日期读不了……）
+- [x] **`balance-standard`** v0.1 —— 科目余额表 → 标准余额行 / 层级 / 试算平衡 / 与序时账本期发生额对账
+- [x] **`worksheet-builder`** v0.1 —— 默认审计底稿：审定表、试算平衡表、二级明细表、账表勾稽、
+  问题清单、复核记录等 12 个部分；全部由代码生成
 - [ ] **`mapping-suggest`** —— AI 看表头 + 几行样例，提一份 mapping；人确认；
   按「表头指纹」存下来，下次同格式 0 次 AI
-- [ ] **科目余额表勾稽** —— 期初 + 本期 = 期末；序时账汇总 vs 余额表
 - [ ] **格式变换** —— 「方向 + 金额」；多级表头 / 合并单元格；多公司 / 多 sheet
+- [ ] **`ai-review-notes`** —— 每个 AI 调用独立（无聊天上下文），只写审计说明 / 结论草稿，带证据
+- [ ] **`template-import`** —— 上传别家的底稿，用映射单的方式填空（AI 只提 mapping）
 - [ ] **`voucher-extract`** —— 输入一个凭证文件夹（记账凭证 + 附件：PDF / OFD / XLSX / 图片），
    输出统一的 `_ALL.txt` + 每个文件的哈希 + 抽取方式与页码；图片 OCR 可插拔，本地优先。
 - [ ] **`invoice-facts`** —— 抽取发票号码、日期、购销方、金额、税额、品名；

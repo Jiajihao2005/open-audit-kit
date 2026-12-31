@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "balance-standard"
+version = "0.1.0"
+description = "Standardise a Chinese trial balance (科目余额表), check it, and reconcile it with a chronological ledger."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Jiajihao2005" }]
+dependencies = ["openpyxl>=3.0"]
+
+[project.scripts]
+balance-standard = "balance_standard.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

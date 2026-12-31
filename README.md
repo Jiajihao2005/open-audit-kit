@@ -25,6 +25,8 @@ AI 审计最难的从来不是让模型「会说话」，而是让每一句结�
 | --- | --- | --- |
 | [evidence-lint](tools/evidence-lint/) | 每条 finding 的引文，是否真在原文里？ | ✅ v0.1 |
 | [ledger-standard](tools/ledger-standard/) | 序时账 → 标准分录 / 还原凭证 / 科目汇总表 / 问题清单 | ✅ v0.1 |
+| [balance-standard](tools/balance-standard/) | 科目余额表 → 标准余额 / 试算平衡 / 和序时账对账 | ✅ v0.1 |
+| [worksheet-builder](tools/worksheet-builder/) | 上面两个的产出 → 默认审计底稿（12 个部分，可开关） | ✅ v0.1 |
 | [ledger-entry.schema.json](templates/ledger-entry.schema.json) | 标准分录行的固定模板 | ✅ v0.1 |
 | [templates/voucher.schema.json](templates/voucher.schema.json) | 记账凭证的固定模板（草案） | 🚧 draft |
 | voucher-extract | 凭证包 → 纯文本语料（PDF / OFD / XLSX / 图片 OCR） | 计划 |
@@ -46,6 +48,23 @@ ledger-standard 序时账.xlsx --mapping mapping.json --out ledger-out
 
 输出里有一张 **`issues.csv`**：每条都写着「哪个期间、哪张凭证、Excel 哪几行、什么问题、多严重、证据是什么」。
 这是最重要的交付物——标准表只是数据源。详见 [tools/ledger-standard/](tools/ledger-standard/)。
+
+## 再往上一层：科目余额表 → 默认审计底稿
+
+```bash
+# 1) 科目余额表：标准余额 + 试算平衡 + 和序时账汇总对账
+balance-standard 科目余额表.xlsx --mapping balance-mapping.json \
+  --out balance-out --ledger-out ledger-out
+
+# 2) 拼成一套默认审计底稿
+worksheet-builder --ledger-out ledger-out --balance-out balance-out \
+  --out audit-workbook.xlsx
+```
+
+默认 12 个部分全开：封面、目录、试算平衡表、审计调整、未更正错报、科目审定表、二级明细表、
+账表勾稽、抽凭检查表、问题清单、复核记录、使用说明。用 `--include` / `--exclude` 挑，
+或者直接在 Excel 里隐藏。**数字全是代码填的；审计说明、结论、调整、抽凭留给审计人员。**
+详见 [tools/worksheet-builder/](tools/worksheet-builder/)。
 
 ## evidence-lint：引文回查
 

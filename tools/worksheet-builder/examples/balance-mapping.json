@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "company": "示例科技有限公司",
+  "period": "2026-07",
+  "sheet": "科目余额表",
+  "data_start_row": 3,
+  "columns": {
+    "account_code": "A",
+    "account_name": "B",
+    "opening_debit": "C",
+    "opening_credit": "D",
+    "debit": "E",
+    "credit": "F",
+    "ending_debit": "G",
+    "ending_credit": "H"
+  },
+  "skip_rows_if_contains": ["合计", "总计"]
+}

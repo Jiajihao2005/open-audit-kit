@@ -1,0 +1,90 @@
+{
+  "tool": "worksheet-builder",
+  "version": "0.1.0",
+  "generated_at": "2026-12-31T11:43:45",
+  "company": "示例科技有限公司",
+  "periods": [
+    "2026-07"
+  ],
+  "output_file": "ex-audit.xlsx",
+  "sections": [
+    {
+      "key": "cover",
+      "index": "00",
+      "sheet": "00_封面",
+      "title": "封面"
+    },
+    {
+      "key": "toc",
+      "index": "01",
+      "sheet": "01_目录",
+      "title": "目录与索引"
+    },
+    {
+      "key": "trial",
+      "index": "02",
+      "sheet": "02_试算平衡表",
+      "title": "试算平衡表"
+    },
+    {
+      "key": "adjust",
+      "index": "03",
+      "sheet": "03_审计调整",
+      "title": "审计调整分录汇总"
+    },
+    {
+      "key": "misstatement",
+      "index": "04",
+      "sheet": "04_未更正错报",
+      "title": "未更正错报汇总"
+    },
+    {
+      "key": "audit",
+      "index": "05",
+      "sheet": "05_科目审定表",
+      "title": "科目审定表"
+    },
+    {
+      "key": "detail",
+      "index": "06",
+      "sheet": "06_二级明细表",
+      "title": "二级科目明细表"
+    },
+    {
+      "key": "recon",
+      "index": "07",
+      "sheet": "07_账表勾稽",
+      "title": "账表勾稽"
+    },
+    {
+      "key": "sample",
+      "index": "08",
+      "sheet": "08_抽凭检查表",
+      "title": "抽凭检查表"
+    },
+    {
+      "key": "issues",
+      "index": "09",
+      "sheet": "09_问题清单",
+      "title": "问题清单"
+    },
+    {
+      "key": "review",
+      "index": "10",
+      "sheet": "10_复核记录",
+      "title": "复核记录"
+    },
+    {
+      "key": "notes",
+      "index": "11",
+      "sheet": "11_使用说明",
+      "title": "使用说明"
+    }
+  ],
+  "stats": {
+    "entries": 9,
+    "balances": 9,
+    "issues": 2,
+    "reconcile_rows": 8
+  }
+}

@@ -15,3 +15,8 @@ PYTHONPATH=tools/evidence-lint/src python3 -m unittest discover -s tools/evidenc
 ```bash
 PYTHONPATH=tools/ledger-standard/src python3 -m unittest discover -s tools/ledger-standard/tests -v
 ```
+
+```bash
+PYTHONPATH=tools/balance-standard/src python3 -m unittest discover -s tools/balance-standard/tests -v
+PYTHONPATH=tools/worksheet-builder/src python3 -m unittest discover -s tools/worksheet-builder/tests -v
+```
