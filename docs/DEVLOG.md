@@ -90,3 +90,16 @@
 - 记住 CSA 1314 的坑：**选取特定项目 ≠ 审计抽样**，前者不能推断总体。
 - 更新：DECISIONS D-13、ROADMAP Stage 1.5、HANDOFF 下一步。
 - 状态：设计稿。`sample-select` 还没写。
+
+### 晚上 — 看了一圈同行
+
+- 搜了 GitHub 上的 audit-kit / 审计底稿 / 序时账项目，写进 [RELATED-WORK.md](RELATED-WORK.md)。
+- 同名的 `bowenthefeng/audit-kit`（Python GUI、无 license，2021）：单点小工具 + 给审计师双击就能用。
+- 最有启发的几个：`JackieJam/audit-workbench`（规则先全列再抽样、每张样本说清为什么、大模型失败只标未核验）、
+  `Hejunlong27/AIAuditOx`（Skill × Tool × Runtime × Trace Ledger 哈希链）、
+  `daijiaoshou-ds/Accounting-Entry-Test`（DSH 插件、置信度 + 复核清单、改判留痕）、
+  `leeviswhitman/LW-Audittools`（Excel 入口 + 6 种抽样 + 审计日志）、
+  `krasus1995/audit-wp-generator`（科目级工作簿、账龄、MUS）。
+- 结论：方向不新、别人也刚起步；我们的区别是模板先行 / 代码算数 / 证据回源 / 调整层 / AI 隔离。
+- 学到最该马上用的三句话：**规则命中先全列再抽样；每张样本说清为什么；未核验 ≠ 已确认。**
+- 注意：大部分项目没有 license —— **只学思路，不抄代码。**

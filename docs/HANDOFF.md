@@ -20,7 +20,8 @@
 4. [DECISIONS.md](DECISIONS.md) —— **已经拍板的决定，不要做反**
 5. [ADJUSTMENTS.md](ADJUSTMENTS.md) —— 还没实现的「调整层」设计
 6. [TEMPLATE-FIRST.md](TEMPLATE-FIRST.md) / [PRINCIPLES.md](PRINCIPLES.md)
-7. 每个工具的 `README.md`：输入、输出、规则
+7. [RELATED-WORK.md](RELATED-WORK.md) —— 别人做到哪、我们学什么
+8. 每个工具的 `README.md`：输入、输出、规则
 
 ## 现在做到哪（2026-12-31）
 
@@ -121,6 +122,7 @@ docs/ROADMAP.md           做到哪 / 下一步
 docs/DECISIONS.md         决定记录（重要）
 docs/ADJUSTMENTS.md       调整层设计稿（未实现）
 docs/HANDOFF.md           ← 你在这
+docs/RELATED-WORK.md      同类项目 & 学什么
 docs/TEMPLATE-FIRST.md    模板先行、AI 只在需要判断处
 docs/PRINCIPLES.md        6 条原则
 tools/<name>/             一个工具一个目录，带 README + tests + examples

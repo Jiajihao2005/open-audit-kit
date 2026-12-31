@@ -22,6 +22,7 @@
 **这个项目公开留痕**：开发过程看 [docs/DEVLOG.md](docs/DEVLOG.md)，
 版本看 [CHANGELOG.md](CHANGELOG.md)，决定看 [docs/DECISIONS.md](docs/DECISIONS.md)，
 现状和下一步看 [docs/HANDOFF.md](docs/HANDOFF.md)。
+同类项目和我们学什么： [docs/RELATED-WORK.md](docs/RELATED-WORK.md)。
 
 AI 审计最难的从来不是让模型「会说话」，而是让每一句结论都**站得住**：
 
