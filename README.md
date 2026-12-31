@@ -11,15 +11,15 @@
 ```
 序时账.xlsx       → ledger-standard    → 标准分录 / 还原凭证 / 科目汇总 / 问题清单
 科目余额表.xlsx   → balance-standard   → 标准余额 / 试算平衡 / 和序时账对账
-                          ↓ 账表勾稽 → 闸门（audit-flow v0.1：high 拦住）
+                          ↓ 账表勾稽（闸门 = 设计，audit-flow 还没做 ❌）
                    → worksheet-builder → 默认底稿 12 个部分（可开可关）
                           ↓
                    审计师：审计说明 / 结论 / 调整 / 抽凭 / 复核签字
 ```
 
-> ✅ **闸门已经是真的**：`audit-flow --ledger ... --ledger-mapping ... --balance ... --balance-mapping ... --out flow-out`
-> 有 high 问题 → `state=blocked`，**不生成** `audit-workbook.xlsx`；通过才生成。
-> 直接调 `worksheet-builder` 仍是只渲染、不检查 issues。
+> ⚠️ **现状**：**闸门 (`audit-flow`) 还没做**——`worksheet-builder` 现在只渲染，不读 issues、不拦 high 问题。
+> 请先看 `issues.csv` 再生成底稿。
+>
 > 📌 **适用范围**：v0.1 只在**合成样例**（9 行）上跑通过，**从未跑过真实项目**；
 > 现在的规则都是「账内自洽」型，还没接发票 / 凭证包 OCR / 抽样；
 > `mapping.json` 还要手写（`mapping-suggest` 未做）。
@@ -57,7 +57,6 @@ AI 审计最难的从来不是让模型「会说话」，而是让每一句结�
 | [ledger-standard](tools/ledger-standard/) | 序时账 → 标准分录 / 还原凭证 / 科目汇总表 / 问题清单 | ✅ v0.1 |
 | [balance-standard](tools/balance-standard/) | 科目余额表 → 标准余额 / 试算平衡 / 和序时账对账 | ✅ v0.1 |
 | [worksheet-builder](tools/worksheet-builder/) | 上面两个的产出 → 默认审计底稿（12 个部分，可开关） | ✅ v0.1 |
-| [audit-flow](tools/audit-flow/) | 一条命令跑完 + 闸门（high 拦住，不出底稿） | ✅ v0.1 |
 | [ledger-entry.schema.json](templates/ledger-entry.schema.json) | 标准分录行的固定模板 | ✅ v0.1 |
 | [templates/voucher.schema.json](templates/voucher.schema.json) | 记账凭证的固定模板（草案） | 🚧 draft |
 | voucher-extract | 凭证包 → 纯文本语料（PDF / OFD / XLSX / 图片 OCR） | 计划 |

@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PY="${PYTHON:-${PY:-python3}}"
-TOOLS=(evidence-lint ledger-standard balance-standard worksheet-builder audit-flow)
+TOOLS=(evidence-lint ledger-standard balance-standard worksheet-builder)
 
 for tool in "${TOOLS[@]}"; do
   echo "== $tool"

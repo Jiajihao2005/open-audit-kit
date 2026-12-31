@@ -8,6 +8,5 @@
 | [ledger-standard](ledger-standard/) | ✅ v0.1 |
 | [balance-standard](balance-standard/) | ✅ v0.1 |
 | [worksheet-builder](worksheet-builder/) | ✅ v0.1 |
-| [audit-flow](audit-flow/) | ✅ v0.1 |
 
 约定：一个工具只做一件事；README 里写清输入、输出、怎么算对；测试用标准库 `unittest`。

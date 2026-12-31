@@ -116,16 +116,3 @@
   **发现 H08-2 明细表合计 = SUM(14:50) 把 3 个非末级行也加了 → 疑似多算**（差额=3 个父级行之和）。
 - 写 [FIRST-REAL-TEST.md](FIRST-REAL-TEST.md)。数据没有上传；只记结构 / 数量 / 结果。
 - 下一步：等科目余额表来跑 balance-standard；抽凭还没开始。
-
-
-## 2026-12-31 晚上 — 缝起来：audit-flow v0.1
-
-- 决定先「缝最薄的一层」再做新的小工具：因为 review 说闸门只是文档承诺。
-- `audit-flow`：一条命令跑 `ledger-standard` → `balance-standard` → 闸门 → `worksheet-builder`。
-  - 有 high → state=blocked，不出底稿（exit 1）
-  - 缺 balance → missing_balance（exit 2）
-  - 通过 → built（exit 0）
-  - 写 flow-status.json + logs/ + 输入 sha256
-- 5 个新测试：clean 出底稿、改坏一行被拦、缺余额表停住、坏输入 error、参数缺一个报错。
-- 测试总数 89（26 + 24 + 20 + 14 + 5）。
-- 下一把：`mapping-suggest`（第一道坎还在手写）→ `adjustment-import` → `sample-select`。

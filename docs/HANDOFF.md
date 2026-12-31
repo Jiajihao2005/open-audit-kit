@@ -31,8 +31,7 @@
 | `tools/ledger-standard` v0.1 | ✅ 序时账 → 标准分录 / 还原凭证 / 科目汇总 / 问题清单；12 条 DQ + 2 条 GAP |
 | `tools/balance-standard` v0.1 | ✅ 科目余额表 → 标准余额 / 层级 / 试算平衡 / 与序时账汇总对账 |
 | `tools/worksheet-builder` v0.1 | ✅ → 12 部分默认底稿 xlsx，`--include` / `--exclude` |
-| `tools/audit-flow` v0.1 | ✅ 一条命令 + high 闸门 + `flow-status.json` |
-| 89 个 unittest | ✅（26 + 24 + 20 + 14 + 5） |
+| 84 个 unittest | ✅（26 + 24 + 20 + 14） |
 | 第一次真实数据测试 | ✅ [FIRST-REAL-TEST.md](FIRST-REAL-TEST.md)：8 个科目约 6 万行 + 10 万行分片 |
 | 稳定 key | ✅ `entry_key` / `issue_key`（hash；重跑不变） |
 | 合成样例 | ✅ `tools/worksheet-builder/examples/`（含成品 xlsx）；**全部是合成数据，不是客户资料** |
@@ -40,6 +39,7 @@
 **没做的（不要以为有）**：
 
 - `adjustment-import` 调整层 / 版本层（[ADJUSTMENTS.md](ADJUSTMENTS.md)）
+- `audit-flow`：一条命令跑完 + 闸门 + `flow-status.json`（现在要跑三条命令）
 - `mapping-suggest`：AI 看表头提 mapping（现在 mapping 是手写的）
 - `ai-review-notes`：AI 写审计说明草稿（每次独立调用）
 - `template-import`：上传别家底稿（还没开始）
@@ -68,15 +68,14 @@
 - 要补的：读调整单（`adjustment-import`）、校验、按科目累加、填 05、状态、版本。
 - 验收：同一 baseline 多轮调整可重算、可撤（把一轮标 void 再算一遍），不用重新上传。
 
-### 3. `audit-flow` —— ✅ 已完成（2026-12-31）
+### 3. `audit-flow` —— 一条命令、一道闸
 
-- `audit-flow --ledger ... --ledger-mapping ... --balance ... --balance-mapping ... --out flow-out`
+- 输入：公司 / 期间 / 两个 xlsx / 两个 mapping。
 - 顺序跑 `ledger-standard` → `balance-standard` → 闸门 → `worksheet-builder`。
-- `flow-status.json`：state / counts / blockers / warnings / next_actions / steps / 输入 sha256。
-- 🔴 有 high → `state=blocked`，**不生成底稿**，exit 1；
-  缺 balance → `missing_balance`，exit 2；通过 → `built`，exit 0。
-- 没有 `--allow-blocked`；直接调 `worksheet-builder` 仍不检查 issues。
-- 测试：`tools/audit-flow/tests` 5 个（clean → built；改坏一行 → blocked 不出底稿；缺 balance → missing_balance…）。
+- 写 `flow-status.json`：state、每个 blocker 的 `rule / where / how to fix`。
+- 闸：🔴 阻断（high）不出底稿；🟡 必须人确认；🟢 通过。
+- **默认不让人跳过**；真要跳过，必须写理由、留痕（以后再做）。
+- 验收：clean 样例全绿出底稿；弄坏一行 → 闸门挡住并指出哪一行。
 
 ### 4. 抽凭：`sample-select`（见 [SAMPLING.md](SAMPLING.md)）
 
