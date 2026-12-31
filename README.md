@@ -1,6 +1,8 @@
 # Open Audit Kit
 
 > 开源 AI 审计工具箱 —— 先把小工具做对，再攒成一张审计工作台。
+>
+> **接手的人 / 下一个 AI 先读：[docs/HANDOFF.md](docs/HANDOFF.md)**（现状、决定、下一步都在仓库里）。
 
 ## 30 秒看懂
 

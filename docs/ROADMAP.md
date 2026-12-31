@@ -1,5 +1,7 @@
 # Roadmap
 
+> 接手先读 [HANDOFF.md](HANDOFF.md) 和 [DECISIONS.md](DECISIONS.md)。
+
 ## 现在：Stage 0 — 开工
 
 - [x] 建立仓库，定下原则
@@ -10,6 +12,15 @@
 - [x] `templates/voucher.schema.json`、`templates/ledger-entry.schema.json`
 - [x] 合成样例（`tools/evidence-lint/examples/`、`tools/ledger-standard/examples/`）
 - [ ] GitHub Actions 跑通（token 缺 workflow scope，回头补）
+
+## 立即下一步（按顺序，详见 HANDOFF）
+
+- [ ] 稳定 ID：issue_key / entry_key 用 hash，重跑不变（以后引用、版本 diff 都靠它）
+- [ ] `adjustment-import` + 调整层：未审 baseline + 调整单，不重传整本账（见 ADJUSTMENTS.md）
+- [ ] `audit-flow`：一条命令跑完 + 红黄绿闸门 + `flow-status.json`
+- [ ] `mapping-suggest`：AI 看表头提 mapping；人确认 + 表头指纹缓存
+- [ ] `ai-review-notes`：每次独立调用，写审计说明草稿，带证据
+- [ ] `template-import`：上传别家底稿（AI 只提 mapping）
 
 ## Stage 1 — 数据入口：序时账 → 标准表
 

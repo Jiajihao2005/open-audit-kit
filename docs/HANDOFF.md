@@ -1,0 +1,155 @@
+# HANDOFF — 下一个接手的人（或 AI）先读这个
+
+> **状态在仓库里，不在对话里。** 你看不到之前的聊天——所有需要知道的事都在这里。
+> 最后更新：2026-12-31
+
+## 这是什么
+
+全开源的 AI 审计工具箱（中国财务审计实务）。目标：把**「预审结束、调完账之后」到「一套能交的审计底稿」**
+之间最重复、最费时间的那段，做成一条流水线。
+
+- 机器做确定的：解析、算平、对账、生成底稿。
+- 人做判断的：审计说明、结论、调整、复核签字。
+- AI 只在需要「想」的地方用（认格式 → 出 mapping；写说明 / 结论草稿），每个调用独立，没有聊天上下文。
+
+## 先读（按顺序）
+
+1. [README.md](../README.md) —— 30 秒看懂 + 工具表
+2. [FLOW.md](FLOW.md) —— 整个流程、术语、现在还缺什么
+3. [ROADMAP.md](ROADMAP.md) —— 做到哪了、下一步
+4. [DECISIONS.md](DECISIONS.md) —— **已经拍板的决定，不要做反**
+5. [ADJUSTMENTS.md](ADJUSTMENTS.md) —— 还没实现的「调整层」设计
+6. [TEMPLATE-FIRST.md](TEMPLATE-FIRST.md) / [PRINCIPLES.md](PRINCIPLES.md)
+7. 每个工具的 `README.md`：输入、输出、规则
+
+## 现在做到哪（2026-12-31）
+
+| 东西 | 状态 |
+| --- | --- |
+| `tools/evidence-lint` v0.1 | ✅ 回查引文是否在原文（引号片段 / 省略号 / min-len） |
+| `tools/ledger-standard` v0.1 | ✅ 序时账 → 标准分录 / 还原凭证 / 科目汇总 / 问题清单；12 条 DQ + 2 条 GAP |
+| `tools/balance-standard` v0.1 | ✅ 科目余额表 → 标准余额 / 层级 / 试算平衡 / 与序时账汇总对账 |
+| `tools/worksheet-builder` v0.1 | ✅ → 12 部分默认底稿 xlsx，`--include` / `--exclude` |
+| 80 个 unittest | ✅（26 + 20 + 20 + 14） |
+| 合成样例 | ✅ `tools/worksheet-builder/examples/`（含成品 xlsx）；**全部是合成数据，不是客户资料** |
+
+**没做的（不要以为有）**：
+
+- 「稳定 ID」：现在的 `ISS-0001` / `E000001` 是**按顺序编的**，重跑会变 → 在没改之前，
+  不要把它当成能跨版本引用的 ID（见下面的「坑」）。
+- `adjustment-import` 调整层 / 版本层（[ADJUSTMENTS.md](ADJUSTMENTS.md)）
+- `audit-flow`：一条命令跑完 + 闸门 + `flow-status.json`（现在要跑三条命令）
+- `mapping-suggest`：AI 看表头提 mapping（现在 mapping 是手写的）
+- `ai-review-notes`：AI 写审计说明草稿（每次独立调用）
+- `template-import`：上传别家底稿（还没开始）
+- `voucher-extract` / `invoice-facts` / `finding-deliver` / `eval-kit`（早先的路线，还没动）
+- 界面、上传、权限、审计轨迹
+
+## 下一步，按这个顺序
+
+### 1. 稳定 ID（先做这个，很小，但不做后面全断）
+
+现状：`ledger-standard` 的 `entry_id = E000001...` 是按行序；`issues` 的 `ISS-0001` 是按顺序。
+一旦重跑、换顺序、多一轮调整，号就变——`issue_ref` 和版本 diff 就没法引用。
+
+做法（建议）：
+
+- `issue_key = sha1(rule | company | period | voucher | sorted(src_rows))[:12]`
+- `entry_key = sha1(company | period | voucher | line | account_code | debit | credit)[:12]`
+- 原有展示用编号可以留；对外引用用 key。
+- 验收：同一份输入重跑，key 不变；改一行，只有受影响的 key 变。
+
+### 2. 调整层（在 [ADJUSTMENTS.md](ADJUSTMENTS.md) 有完整设计）
+
+- 第一次上传的序时账 / 科目余额表冻结为「未审基线 v0」。
+- 之后每一轮**只传调整单**（小表），不重传整本账。
+- `v0 + R1 = v1`，`v1 + R2 = v2`……
+- `审定数 = 未审数 + 调整借 − 调整贷`。
+- 被采纳的进 `03_审计调整` / 05 的调整列；没采纳的进 `04_未更正错报`。
+- 要补的：读调整单（`adjustment-import`）、校验、按科目累加、填 05、状态、版本。
+- 验收：同一 baseline 多轮调整可重算、可撤（把一轮标 void 再算一遍），不用重新上传。
+
+### 3. `audit-flow` —— 一条命令、一道闸
+
+- 输入：公司 / 期间 / 两个 xlsx / 两个 mapping。
+- 顺序跑 `ledger-standard` → `balance-standard` → 闸门 → `worksheet-builder`。
+- 写 `flow-status.json`：state、每个 blocker 的 `rule / where / how to fix`。
+- 闸：🔴 阻断（high）不出底稿；🟡 必须人确认；🟢 通过。
+- **默认不让人跳过**；真要跳过，必须写理由、留痕（以后再做）。
+- 验收：clean 样例全绿出底稿；弄坏一行 → 闸门挡住并指出哪一行。
+
+### 4. `mapping-suggest`（AI）
+
+- 输入：表头 + 几行样例 + 列的统计（不给全表）。
+- 输出：固定 schema 的 mapping JSON + 不确定的地方。
+- **人确认**后才用；按「表头指纹」存下来，下次同格式 0 次 AI。
+- 一个任务 = 一个纯函数；不要和前一个任务共享聊天上下文。
+- 验收：AI 提的 mapping 必须通过现有 `validate_mapping`；还要有「我不确定」的出口。
+
+### 5. `ai-review-notes` / `template-import` / 其他
+
+见 ROADMAP。所有 AI 输出都要：
+`input_hash` + prompt 版本 + 模型 + JSON 校验；引文过 `evidence-lint`；**AI 不碰数字**。
+
+## 硬约定（会直接影响代码的）
+
+- **金额用 `Decimal` / 字符串（2 位小数），不要 float。**
+- **AI 不碰数字**；AI 只提 mapping / 写文字草稿。输出走固定 schema，代码校验后才用。
+- **每个 AI 调用独立**：无聊天历史，只给这个任务的数据包；`input_hash`、prompt 版本都要记。
+- **证据要能回源**：每条 finding 要有 `location.file / sheet / rows` + `evidence`；引文交给 evidence-lint。
+- **不猜**：读不了的日期 / 金额、空科目 → 报问题，不硬填。
+- **不无声丢行**：跳过的行（含关键字或无效）要写 `excluded_rows.csv` 和 issues。
+- **默认事无巨细**：12 个 section 全开；`--include` / `--exclude` 或 Excel 隐藏。
+- **两条模式分开**：默认底稿（我们定义）先做；上传别家底稿（template-import）以后做。
+- **原始未审数不改**：调整是「层」，不是改 base。
+- 仓库里**不放真实客户数据**：样例必须合成 / 脱敏。
+- **不把「校验通过」说成「审计结论」**：只能叫「未发现机械不一致」。
+
+## 文件地图
+
+```
+README.md                 30 秒看懂 + 工具表
+docs/FLOW.md              全流程 + 词典
+docs/ROADMAP.md           做到哪 / 下一步
+docs/DECISIONS.md         决定记录（重要）
+docs/ADJUSTMENTS.md       调整层设计稿（未实现）
+docs/HANDOFF.md           ← 你在这
+docs/TEMPLATE-FIRST.md    模板先行、AI 只在需要判断处
+docs/PRINCIPLES.md        6 条原则
+tools/<name>/             一个工具一个目录，带 README + tests + examples
+templates/                标准分录行 / 记账凭证 schema（草案）
+```
+
+## 怎么跑测试
+
+需要 Python ≥ 3.9 + `openpyxl`（read xlsx）。本机可以用 bundle 的 Python：
+
+```bash
+PYTHONPATH=tools/evidence-lint/src    python3 -m unittest discover -s tools/evidence-lint/tests
+PYTHONPATH=tools/ledger-standard/src  python3 -m unittest discover -s tools/ledger-standard/tests
+PYTHONPATH=tools/balance-standard/src python3 -m unittest discover -s tools/balance-standard/tests
+PYTHONPATH=tools/worksheet-builder/src python3 -m unittest discover -s tools/worksheet-builder/tests
+```
+
+端到端样例（三命令）在 [FLOW.md](FLOW.md) 的「新人照着做」。
+
+## 坑（已经踩过 / 必须知道）
+
+- `worksheet-builder` **不写公式的缓存值**。openpyxl 不会算公式；要用 Excel / LibreOffice 打开才会计算。
+  以后做自动校验要先 recalc（或另写一份算好的值），别看 `data_only` 读出来是 None 就以为有问题。
+- 现在已编的号（`E000001` / `ISS-0001`）**不稳定**，见上面「稳定 ID」。
+- `balance-standard` 只按**末级科目**做试算平衡（父级会重复）；
+  父级另有 `BA-005` 检查：上级 = 直接下级之和。
+- `ledger-standard` 的 `subject_summary.csv` 是「从序时账算出来的科目汇总」，
+  不是让用户上传的表；它和 `科目余额表` 对本期发生额。
+- 我们这里的 `high` 是**数据质量阻断**（比如借贷不平），不是「审计风险高」。
+- 金额正负：`ledger-standard` 接受红字负数；`balance-standard` 用「借 − 贷」净额表示余额方向
+  （正=借方，负=贷方）。
+- 还没用**任何真实项目数据**跑过：全部是合成样例 + unittest。
+
+## 提交约定
+
+- 一个改动一个 commit；改完跑相应 tests。
+- 改了决定 → 更新 `docs/DECISIONS.md`；改了进度 → 更新 `docs/ROADMAP.md` / 本文件状态。
+- 这个环境里 GitHub 的 `git push` 可能被网络（HTTP/2）挡住；之前是通过 GitHub API 提交的。
+  在正常环境里普通 `git push` 即可。
