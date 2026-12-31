@@ -1,0 +1,126 @@
+# 整个流程：一条线看懂
+
+> 写给第一次看到这个仓库的人。
+
+## 一句话
+
+**客户给两张表（序时账、科目余额表）→ 机器检查、算平、对账 → 生成一套默认审计底稿 → 审计师填判断、复核、签字。**
+
+我们不替代审计师：机器做重复的、确定的；人做需要判断的。
+
+## 流水线
+
+```
+客户给的原始资料
+  序时账.xlsx                                科目余额表.xlsx
+      │                                          │
+      ▼                                          ▼
+  ledger-standard                           balance-standard
+  ① 落成标准分录行                          ① 落成标准余额行（带层级）
+  ② 还原凭证（按 公司+期间+凭证号 分组）      ② 逐行：期初 + 本期 = 期末
+  ③ 科目汇总表（按科目汇总借/贷）             ③ 试算平衡（末级科目）
+  ④ 问题清单                                 ④ 与序时账汇总对账
+      │                                          │
+      └────────────────┬─────────────────────────┘
+                       ▼
+                  账表勾稽 + 闸门
+         🔴 有阻断问题 → 停，不能出底稿
+         🟡 有需确认项 → 必须人确认并留痕
+         🟢 全绿 → 可出底稿
+                       ▼
+              worksheet-builder
+              默认审计底稿 xlsx：12 个部分，可开可关
+                       ▼
+        审计师：审计说明 / 审计结论 / 审计调整 / 抽凭 / 复核签字
+```
+
+## 每一步在干什么
+
+| 步骤 | 输入 | 做什么 | 留下什么 |
+| --- | --- | --- | --- |
+| 1 | 序时账 xlsx + `mapping.json` | 把公司的列名对到固定字段；解析日期 / 金额；还原成凭证 | `standard_entries.csv`（标准分录，带源行）、`vouchers.json`、`subject_summary.csv`、`issues.json` |
+| 2 | 科目余额表 xlsx + `mapping.json` | 标准余额行；算层级；试算平衡；和序时账汇总对账 | `balances.json`、`issues.json`、`reconcile.csv` |
+| 3 | 上面两边 | 生成默认底稿 | `audit-workbook.xlsx`（12 个 sheet） |
+| 4 | 底稿 | 人写审计说明 / 结论、调整、抽凭、复核签字 | 复核后的底稿 |
+
+`mapping.json` 是什么：一张「公司的列 → 我们的字段」翻译表。例：`"date": "B"` 表示日期在第 B 列。
+它现在是手写的（也是以后 AI 只该做的那件事）。
+
+## 最后出的那本 xlsx 里有什么
+
+| 索引 | 工作表 | 谁填 |
+| --- | --- | --- |
+| 00 | 封面 | 代码 + 手签 |
+| 01 | 目录 | 代码 |
+| 02 | 试算平衡表 | **代码**（带公式） |
+| 03 | 审计调整 | 审计人员（空白模板） |
+| 04 | 未更正错报 | 审计人员（空白模板） |
+| 05 | 科目审定表 | 数字代码，文字审计人员 |
+| 06 | 二级明细表 | **代码**（序时账全量明细） |
+| 07 | 账表勾稽 | **代码** |
+| 08 | 抽凭检查表 | 审计人员（空白模板） |
+| 09 | 问题清单 | **代码**（每个问题带行号和证据） |
+| 10 | 复核记录 | 代码 + 手签 |
+| 11 | 使用说明 | 代码 |
+
+默认 12 个部分全部生成（「事无巨细」）。`--include` / `--exclude` 选部分，
+或者直接在 Excel 里隐藏 sheet。
+
+## 三道闸
+
+- 🔴 **阻断（high）**：借贷不平、试算不平、余额表与序时账对不上、金额或日期读不了、
+  科目编码为空、缺必填列 → **不能出底稿**。问题里写明哪个文件、哪一行、差多少。
+- 🟡 **需确认（medium / low）**：摘要为空、凭证断号、同一凭证日期不一致等 →
+  可以出底稿，但要进问题清单、人要确认。
+- 🟢 通过 → 才能进 `worksheet-builder`。
+
+> 「通过」只代表**机械上一致**（数字、勾稽、来源都对得上），
+> 不代表审计上的「账没问题」。
+
+## 新人照着做（当前版本）
+
+仓库里有一份完整的合成样例，照着跑就能看到整套东西：
+
+```bash
+python3 tools/worksheet-builder/examples/make_example.py
+
+PYTHONPATH=tools/ledger-standard/src python3 -m ledger_standard \
+  tools/worksheet-builder/examples/ledger-2026-07.xlsx \
+  --mapping tools/worksheet-builder/examples/ledger-mapping.json --out /tmp/ledger-out
+
+PYTHONPATH=tools/balance-standard/src python3 -m balance_standard \
+  tools/worksheet-builder/examples/balance-2026-07.xlsx \
+  --mapping tools/worksheet-builder/examples/balance-mapping.json \
+  --out /tmp/balance-out --ledger-out /tmp/ledger-out
+
+PYTHONPATH=tools/worksheet-builder/src python3 -m worksheet_builder \
+  --ledger-out /tmp/ledger-out --balance-out /tmp/balance-out \
+  --out /tmp/audit-workbook.xlsx
+```
+
+不想跑代码，直接打开仓库里的成品样例：
+[`tools/worksheet-builder/examples/audit-workbook.example.xlsx`](../tools/worksheet-builder/examples/audit-workbook.example.xlsx)
+
+## 现在做到哪了
+
+| 东西 | 状态 |
+| --- | --- |
+| `ledger-standard`（序时账 → 标准分录 / 凭证 / 科目汇总 / 问题） | ✅ v0.1 |
+| `balance-standard`（科目余额表 → 试算平衡 / 对账） | ✅ v0.1 |
+| `worksheet-builder`（→ 12 部分默认底稿） | ✅ v0.1 |
+| `evidence-lint`（AI 写的引文回查原文） | ✅ v0.1 |
+| `mapping.json` | 🟡 先手写；`mapping-suggest` 未做 |
+| 调整分录接入（未审数 → 调整 → 审定数） | ❌ 未做 |
+| `audit-flow`（一条命令跑完整条线 + 闸门） | ❌ 未做（现在是三条命令） |
+| AI 写审计说明 / 结论草稿（每次独立调用） | ❌ 未做 |
+| 上传别家底稿 / 界面 | ❌ 未做 |
+
+## 小词典
+
+- **序时账**：按日期排的全部会计分录流水（一行一条分录）。
+- **科目余额表**：每个科目的期初余额、本期借 / 贷发生额、期末余额。
+- **科目汇总表**：从序时账按科目汇总出来「本期借 / 贷发生额」——和余额表对本期数用的。
+- **勾稽**：两个数应该相等，就把它们对一下（例：期初 + 本期借 − 本期贷 = 期末）。
+- **审定表**：每个科目一份的汇总底稿：期初 → 期末未审 → 审计调整 → 期末审定。
+- **审计底稿**：审计师做的记录（怎么查的、查到什么、结论、复核签字）。
+- **索引号**：给每张底稿编的号，方便互相引用。
