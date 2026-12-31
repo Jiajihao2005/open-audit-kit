@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "evidence-lint"
+version = "0.1.0"
+description = "Check that every evidence quote in an AI audit finding exists in the source text."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Jiajihao2005" }]
+keywords = ["audit", "evidence", "llm", "verification"]
+dependencies = []
+
+[project.scripts]
+evidence-lint = "evidence_lint.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Jiajihao2005/open-audit-kit/blob/main/templates/voucher.schema.json",
+  "title": "记账凭证模板 / voucher template (v0 draft)",
+  "description": "先落模板，再跑代码；只有需要判断的地方才用 AI。金额一律用字符串，避免浮点误差。",
+  "type": "object",
+  "required": ["company", "voucher_no", "date", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "company": {
+      "type": "string",
+      "minLength": 1
+    },
+    "voucher_no": {
+      "type": "string",
+      "minLength": 1
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "制证日期，ISO 8601"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["account_name", "debit", "credit"],
+        "additionalProperties": false,
+        "properties": {
+          "summary": {
+            "type": "string"
+          },
+          "account_code": {
+            "type": "string"
+          },
+          "account_name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "debit": {
+            "$ref": "#/$defs/amount"
+          },
+          "credit": {
+            "$ref": "#/$defs/amount"
+          }
+        }
+      }
+    },
+    "attachments_declared": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "凭证上写的「附件 N 件 M 张」",
+      "properties": {
+        "items": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sheets": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "attachments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file"],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "page_count": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "extract_method": {
+          "type": "string",
+          "enum": ["pdf-text", "ofd-xml", "xlsx", "ocr", "manual"]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "amount": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d{1,2})?$",
+      "description": "金额字符串，单位元，例如 \"1130.00\""
+    }
+  }
+}

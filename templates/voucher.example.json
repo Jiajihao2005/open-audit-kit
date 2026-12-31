@@ -1,0 +1,28 @@
+{
+  "company": "示例科技有限公司",
+  "voucher_no": "记-012",
+  "date": "2026-03-05",
+  "summary": "采购办公用品",
+  "entries": [
+    {
+      "summary": "采购办公用品",
+      "account_code": "660206",
+      "account_name": "管理费用—办公费",
+      "debit": "1130.00",
+      "credit": "0.00"
+    },
+    {
+      "summary": "采购办公用品",
+      "account_code": "100201",
+      "account_name": "银行存款",
+      "debit": "0.00",
+      "credit": "1130.00"
+    }
+  ],
+  "attachments_declared": {"items": 2, "sheets": 3},
+  "attachments": [
+    {"file": "发票.pdf", "kind": "invoice", "page_count": 1},
+    {"file": "验收单.jpg", "kind": "acceptance", "page_count": 1}
+  ],
+  "source": {"file": "记-012.pdf", "pages": [1], "extract_method": "pdf-text"}
+}
