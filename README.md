@@ -19,6 +19,10 @@
 
 没接触过审计的人，看 [docs/FLOW.md](docs/FLOW.md)——整个流程、每一步在干什么、现在做到哪，用大白话写了一遍。
 
+**这个项目公开留痕**：开发过程看 [docs/DEVLOG.md](docs/DEVLOG.md)，
+版本看 [CHANGELOG.md](CHANGELOG.md)，决定看 [docs/DECISIONS.md](docs/DECISIONS.md)，
+现状和下一步看 [docs/HANDOFF.md](docs/HANDOFF.md)。
+
 AI 审计最难的从来不是让模型「会说话」，而是让每一句结论都**站得住**：
 
 - **可追溯** —— 能指回原始凭证里的那行字；
