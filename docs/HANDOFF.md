@@ -78,7 +78,14 @@
 - **默认不让人跳过**；真要跳过，必须写理由、留痕（以后再做）。
 - 验收：clean 样例全绿出底稿；弄坏一行 → 闸门挡住并指出哪一行。
 
-### 4. `mapping-suggest`（AI）
+### 4. 抽凭：`sample-select`（见 [SAMPLING.md](SAMPLING.md)）
+
+- 全量规则风险信号 + 固定种子随机选样；`specific_item`（高风险全选）和 `random` 分开。
+- 输出 `sampling-plan.json` + `sampling-request.xlsx` → 填进 `08_抽凭检查表`。
+- AI 语义风险层：每个科目一个独立任务，只出候选 + 理由。
+- 不做统计推断（MUS / 样本量）等重要性参数定了以后再说。
+
+### 5. `mapping-suggest`（AI）
 
 - 输入：表头 + 几行样例 + 列的统计（不给全表）。
 - 输出：固定 schema 的 mapping JSON + 不确定的地方。
@@ -86,7 +93,7 @@
 - 一个任务 = 一个纯函数；不要和前一个任务共享聊天上下文。
 - 验收：AI 提的 mapping 必须通过现有 `validate_mapping`；还要有「我不确定」的出口。
 
-### 5. `ai-review-notes` / `template-import` / 其他
+### 6. `ai-review-notes` / `template-import` / 其他
 
 见 ROADMAP。所有 AI 输出都要：
 `input_hash` + prompt 版本 + 模型 + JSON 校验；引文过 `evidence-lint`；**AI 不碰数字**。

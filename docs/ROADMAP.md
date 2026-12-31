@@ -43,6 +43,17 @@
 每个工具做的最小验收：**给一个文件夹，出一条命令，得到一个能复核的结果。**
 规则筛完剩下的「需要思考的」，才交给 AI——见 [TEMPLATE-FIRST.md](TEMPLATE-FIRST.md)。
 
+## Stage 1.5 — 抽凭 / 选样（详见 [SAMPLING.md](SAMPLING.md)）
+
+- [ ] `sample-select` v0.1 —— 全量统计 + 规则风险信号 + 固定种子随机；
+  输出 `sampling-plan.json` + `sampling-request.xlsx`
+- [ ] `sample-test` —— 把样本填进 `08_抽凭检查表`；上传附件 → 人填检查结果
+- [ ] AI 语义风险层 —— 每科目一个独立任务，只出候选和理由
+- [ ] 统计抽样（MUS / 样本量）—— 等重要性等参数定下来以后再做
+
+不凭感觉：**高风险项全选（特定项目）和随机选样（审计抽样）分开**；
+AI 只多给候选信号，不替审计师定样本。
+
 ## Stage 2 — 评测
 
 `eval-kit`：脱敏 gold set + 评分。

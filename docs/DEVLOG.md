@@ -80,3 +80,13 @@
 - issue id / entry id 是按顺序编的，**重跑会变**，不能做跨版本引用（先改这个）。
 - `worksheet-builder` 写的是 Excel 公式；openpyxl 不算公式，要看值得用 Excel / LibreOffice 打开。
 - 单公司、单期间、借贷两列；「方向 + 金额」、多级表头、合并单元格还没支持。
+
+
+## 2026-12-31 傍晚 — 抽凭（设计）
+
+- 讨论到「有账了就可以抽凭」：不能凭感觉，也不能凭 AI 的感觉。
+- 写入 [SAMPLING.md](SAMPLING.md)：全量规则风险信号 → AI 语义候选（每科独立）→
+  高风险特定项目全选 + 固定种子随机选样 → `sampling-request.xlsx` → 人去取凭证 → `08_抽凭检查表`。
+- 记住 CSA 1314 的坑：**选取特定项目 ≠ 审计抽样**，前者不能推断总体。
+- 更新：DECISIONS D-13、ROADMAP Stage 1.5、HANDOFF 下一步。
+- 状态：设计稿。`sample-select` 还没写。

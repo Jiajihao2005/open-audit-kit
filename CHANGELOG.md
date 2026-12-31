@@ -10,6 +10,7 @@
 - `adjustment-import` + 调整层（未审 baseline + 调整单）
 - `audit-flow`：一条命令 + 红黄绿闸门 + `flow-status.json`
 - `mapping-suggest`（AI 提 mapping，人确认，表头指纹缓存）
+- `sample-select` / `sample-test` 抽凭选样（见 docs/SAMPLING.md）
 - `ai-review-notes`（每次独立调用）、`template-import`
 - `voucher-extract`、`invoice-facts`、`finding-deliver`、`eval-kit`
 
