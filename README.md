@@ -1,0 +1,119 @@
+# Open Audit Kit
+
+> 开源 AI 审计工具箱 —— 先把小工具做对，再攒成一张审计工作台。
+
+AI 审计最难的从来不是让模型「会说话」，而是让每一句结论都**站得住**：
+
+- **可追溯** —— 能指回原始凭证里的那行字；
+- **可复核** —— 人只看证据，就能判断它对不对；
+- **可复现** —— 换个模型、换台机器，还能再跑一遍。
+
+这个仓库不打算一上来就做一个大而全的系统。**一次只做好一个小工具**——独立可用、零依赖优先、对模型中立。等它们能在一个真实的审计流程里首尾相接，自然就攒大了。
+
+## 先把账落模板，再让代码算
+
+```
+上传的账 → 固定模板（Schema） → 代码校验 / 计算 / 规则 → 需要判断的，才给 AI → 人复核
+```
+
+能写规则解决的一律不用模型；AI 只吃「需要思考」的小块，结论必须能过 `evidence-lint`。
+详见 [docs/TEMPLATE-FIRST.md](docs/TEMPLATE-FIRST.md)。
+
+## 工具
+
+| 工具 | 一句话 | 状态 |
+| --- | --- | --- |
+| [evidence-lint](tools/evidence-lint/) | 每条 finding 的引文，是否真在原文里？ | ✅ v0.1 |
+| [templates/voucher.schema.json](templates/voucher.schema.json) | 记账凭证的固定模板（草案） | 🚧 draft |
+| voucher-extract | 凭证包 → 纯文本语料（PDF / OFD / XLSX / 图片 OCR） | 计划 |
+| rule-scan | 确定性的规则全量跑：借贷平衡、合计、日期、重复 | 计划 |
+| attachment-count | 「附件 N 件 M 张」与实际件数对账 | 计划 |
+| invoice-facts | 发票字段抽取 + 重复发票检测 | 计划 |
+| finding-deliver | 问题清单 → Excel + 问题凭证包 | 计划 |
+| eval-kit | 脱敏 gold set，量一量检出率 / 误报率 | 计划 |
+
+完整路线见 [docs/ROADMAP.md](docs/ROADMAP.md)，为什么这么定见 [docs/PRINCIPLES.md](docs/PRINCIPLES.md)。
+
+## 第一个工具：evidence-lint
+
+AI 写审计发现时最爱干的事：把原文「意译」成一句更好看的话，然后放进「证据」一栏。
+在审计里，那不是证据，那是转述。
+
+`evidence-lint` 只做一件事：**把 findings 里的引文回查原文语料，逐段核对；找不到就红。**
+
+```bash
+git clone https://github.com/Jiajihao2005/open-audit-kit.git
+cd open-audit-kit
+
+# 零第三方依赖，可直接安装
+python3 -m pip install -e tools/evidence-lint
+
+evidence-lint findings.json --corpus path/to/texts/
+```
+
+不安装也能跑：
+
+```bash
+PYTHONPATH=tools/evidence-lint/src python3 -m evidence_lint findings.json --corpus path/to/texts/
+```
+
+仓库里带了一份合成样例，可以直接试：
+
+```bash
+cd tools/evidence-lint
+PYTHONPATH=src python3 -m evidence_lint examples/findings.sample.json --corpus examples/corpus --show-pass
+```
+
+### 它认的 findings
+
+关键字段是 `evidence`（[最小样例](tools/evidence-lint/examples/findings.sample.json)）：
+
+```json
+{
+  "findings": [
+    {
+      "voucher": "记-012",
+      "severity": "中",
+      "category": "虚假引文示例",
+      "title": "把「中性笔」写成「激光笔」",
+      "evidence": "发票明细：“A4 打印纸 5 箱、激光笔 2 盒”。"
+    }
+  ]
+}
+```
+
+核对规则：
+
+| 规则 | 说明 |
+| --- | --- |
+| 引文来源 | `evidence` 是数组 → 逐项当引文；是字符串 → 优先取中文引号 `“…”` 内的片段，没有引号才把全段当引文。也可用 `evidence_quotes` 显式给数组。 |
+| 省略号 | `……` / `…` / `...` 切开后**每一段**都要在原文找到——不能拿两头真、中间编的句子混过去。 |
+| 归一化 | 只忽略空白、全半角差异（NFKC）和大小写。**不改一个字，不做模糊匹配，不做同义词。** |
+| 长度 | 单段少于 `--min-len`（默认 6 字）判为「引文过短，不足以核对」。 |
+| 输出 | 默认只列失败项 + 汇总；`--json` 给机器读；退出码 0 全过、1 有失败、2 输入有误。 |
+
+输出示例（节选）：
+
+```text
+✗ #2 记-012 · 把「中性笔」写成「激光笔」（示例·应失败）
+    原文中找不到：A4 打印纸 5 箱、激光笔 2 盒
+
+evidence-lint: 2 findings, 1 passed, 1 failed
+提示：找不到引文 ≠ 一定有错；先回原文核实，不要改字去凑。
+```
+
+## 边界
+
+- **不**做「和账本聊天的通用 AI 助手」；
+- **不**替代审计师判断和签字——工具只负责把「证据站不站得住」先筛一遍；
+- **不**往仓库里放真实客户数据；
+- **不**绑定某一家模型。
+
+## 参与
+
+一个工具一个目录（`tools/<name>/`），自带 README 和测试。想加工具，先开 issue 说清楚：**输入是什么、输出是什么、怎么算对**。
+详见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## License
+
+[Apache-2.0](LICENSE)
