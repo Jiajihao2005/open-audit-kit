@@ -88,5 +88,7 @@ AI 只处理需要判断的一小块。细则见 [TEMPLATE-FIRST.md](TEMPLATE-FI
 - **「选取特定项目」和「审计抽样」分开**（CSA 1314）：
   高风险项全选、100% 查（不能拿去推断总体）；剩下的总体用固定种子的随机 / 系统选样。
 - 同样输入 + 同 seed → 同样的样本；要能回 `src_row`。
+- **默认抽样单元 = 一张还原凭证**（`ledger-standard` 的 `vouchers.json`），不是单行分录；
+  凭证级金额用 `debit_total`，科目级覆盖用该凭证里目标科目的借贷发生额。
 - 默认 `08_抽凭检查表` 先做，自定义抽凭模板以后走 `template-import`。
   完整设计见 [SAMPLING.md](SAMPLING.md)。
