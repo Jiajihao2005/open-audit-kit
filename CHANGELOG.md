@@ -10,6 +10,8 @@
 - `ledger-standard`：`columns.company_column`（一行一个公司）；`scope: account_detail`（按科目筛的明细：跳过 DQ-005/010/011）
 - 第一次真实数据测试记录：[docs/FIRST-REAL-TEST.md](docs/FIRST-REAL-TEST.md)（8 个科目约 6 万行 + 一个 10 万行分片）
 - `scripts/test_all.sh` 本地一键跑测试
+- `tools/audit-flow` v0.1：一条命令跑完 ledger → balance → 闸门 → worksheet；`state=blocked` 时不出底稿
+- 测试：89 个（+ audit-flow 5 个）
 
 ### Planned（按顺序）
 

@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "audit-flow"
+version = "0.1.0"
+description = "One-command pipeline: ledger-standard → balance-standard → gate → worksheet-builder"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Jiajihao2005" }]
+dependencies = ["openpyxl>=3.0"]
+
+[project.scripts]
+audit-flow = "audit_flow.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

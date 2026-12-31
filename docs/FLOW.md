@@ -2,8 +2,8 @@
 
 > 写给第一次看到这个仓库的人。
 >
-> ⚠️ **现状提醒（2026-12-31）**：下面画的「闸门」是**设计，还没做**。
-> 现在 `worksheet-builder` 只渲染，不读 issues、不拦 high 问题。`audit-flow` 做出来之前，请先自己看 `issues.csv`。
+> ✅ **2026-12-31 更新**：闸门有了 —— `audit-flow` v0.1 会拦住 high 问题、不生成底稿。
+> （直接调 `worksheet-builder` 仍是只渲染、不检查。）
 
 ## 一句话
 
@@ -26,7 +26,7 @@
       │                                          │
       └────────────────┬─────────────────────────┘
                        ▼
-                  账表勾稽 + 闸门（设计，audit-flow 未做）
+                  账表勾稽 + 闸门（audit-flow v0.1）
          🔴 有阻断问题 → 停，不能出底稿
          🟡 有需确认项 → 必须人确认并留痕
          🟢 全绿 → 可出底稿
@@ -71,8 +71,9 @@
 
 ## 三道闸
 
-> ⚠️ **这是设计，不是现状**：`audit-flow` 还没写；现在的 `worksheet-builder` 不检查 high 问题，
-> high 问题照样生成底稿。跑完 ledger / balance 后，请先看 `issues.csv`。
+> ✅ **已实现（audit-flow v0.1）**：有 high → state=blocked，不出底稿（exit 1）；
+> 没有 balance → missing_balance（exit 2）；通过才进 worksheet-builder。
+> 注意：直接调 `worksheet-builder` 仍不检查 issues。
 
 - 🔴 **阻断（high）**：借贷不平、试算不平、余额表与序时账对不上、金额或日期读不了、
   科目编码为空、缺必填列 → **不能出底稿**。问题里写明哪个文件、哪一行、差多少。
@@ -117,7 +118,7 @@ PYTHONPATH=tools/worksheet-builder/src python3 -m worksheet_builder \
 | `evidence-lint`（AI 写的引文回查原文） | ✅ v0.1 |
 | `mapping.json` | 🟡 先手写；`mapping-suggest` 未做 |
 | 调整分录接入（未审数 → 调整 → 审定数） | ❌ 未做 |
-| `audit-flow`（一条命令跑完整条线 + 闸门） | ❌ 未做（现在是三条命令） |
+| `audit-flow`（一条命令跑完整条线 + 闸门） | ✅ v0.1 |
 | AI 写审计说明 / 结论草稿（每次独立调用） | ❌ 未做 |
 | 上传别家底稿 / 界面 | ❌ 未做 |
 
