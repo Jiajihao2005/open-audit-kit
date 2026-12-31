@@ -94,6 +94,11 @@ worksheet-builder ... --include cover,toc,trial,audit,detail,recon,issues,review
 - 所有数字来自被审计单位提供的资料：**未审数，未经审计**。
 - 试算平衡 / 借贷平衡只能证明内部一致，不能证明总体完整。
 - 不替代审计判断，不自动出具任何结论。
+- **openpyxl 不会计算公式**：生成的 xlsx 里写的是公式（如 `=ROUND(...)`），不是缓存值；
+  用 `data_only=True` 读会得到 `None`。要做程序化校验，先用 Excel / LibreOffice 打开并保存，
+  或另写一份算好的值。
+- 底稿是**我们自己设计的默认格式**，不是中注协 / 财政部强制模板；正式项目还是要套自家模板
+  （`template-import` 未做）。
 
 ## 测试
 

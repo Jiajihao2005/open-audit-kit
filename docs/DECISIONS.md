@@ -72,7 +72,7 @@ AI 只处理需要判断的一小块。细则见 [TEMPLATE-FIRST.md](TEMPLATE-FI
 
 已实现：`evidence-lint`、`ledger-standard`、`balance-standard`、`worksheet-builder`
 （全部 v0.1，2026-12-31）。
-计划：稳定 ID → 调整层 → `audit-flow` → `mapping-suggest` → `ai-review-notes`
+计划：调整层 → `audit-flow` → `sample-select` → `mapping-suggest` → `ai-review-notes`
 → `template-import` → `voucher-extract` / `invoice-facts` / `finding-deliver` / `eval-kit`。
 
 ## D-12 仓库即状态（这一条是给后来的人）
@@ -100,3 +100,16 @@ AI 只处理需要判断的一小块。细则见 [TEMPLATE-FIRST.md](TEMPLATE-FI
 - 要抄的三条（概念，不是代码）：规则命中先全列再抽样；每张样本要说清为什么入选；
   AI 失败/没证据只标「未核验」，不能写成「已确认」。
 - 不跟着做聊天框；守住模板先行、代码算数、证据回源、调整层、AI 隔离。
+
+
+## D-15 真实数据告诉我们：先问「这是什么 scope 的账」
+
+- 按科目导出的「多维明细」**不是完整序时账**：同一「单位 + 凭证」的借贷天然不平（对方科目不在同一文件）。
+  不能拿它套 DQ-005 借贷平衡 / DQ-010 断号 / DQ-011 单行凭证。
+- `ledger-standard` mapping 加 `scope`：
+  - `full_ledger`（默认）：完整序时账 → 做这三条凭证级检查；
+  - `account_detail`：按科目筛的明细 → 跳过这三条；`vouchers.json` 只是**本科目凭证组**，不是完整凭证。
+- 一个文件可以有多家单位 → `columns.company_column`（取 `单位` 列）；`subject_summary` 分组加 company。
+- 真实数据第一次对上了现成的管理费用底稿（33 个末级科目逐项到分）；并靠末级汇总
+  发现了 H08 明细表合计把 3 个非末级行也 SUM 进去的疑似多算。
+- 详情见 [FIRST-REAL-TEST.md](FIRST-REAL-TEST.md)。

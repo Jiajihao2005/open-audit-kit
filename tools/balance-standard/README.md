@@ -58,7 +58,7 @@ balance-standard ../worksheet-builder/examples/balance-2026-07.xlsx \
 | 文件 | 是什么 |
 | --- | --- |
 | `balances.csv` / `balances.json` | 标准余额行：编码 / 名称 / level / parent_code / is_leaf / 六个金额 / src_row |
-| `issues.csv` / `issues.json` | 检查结果（BA-* 与 RC-* 规则） |
+| `issues.csv` / `issues.json` | 检查结果（BA-* 与 RC-* 规则），带稳定 `issue_key` |
 | `reconcile.csv` | 按科目：余额表借方 / 贷方 vs 序时账汇总借方 / 贷方，差多少，状态 |
 | `excluded_rows.csv` | 跳过的行 |
 | `run.json` | 统计、试算合计、边界声明 |
@@ -78,7 +78,9 @@ balance-standard ../worksheet-builder/examples/balance-2026-07.xlsx \
 | `RC-002` | high | 序时账有发生额的科目，余额表里找不到 |
 | `RC-003` | medium | 余额表有发生额，序时账里没有 |
 
+> 每条 issue 有 `issue_key`（`ik_...`，内容 hash，重跑不变）；`id` 只是展示顺序号。
 > `BA-006` 用的是**末级科目**；`BA-005` 用的是直接下级。
+> `BA-007` 这个号**没有使用**（保留号，早期草稿留下，别再分配出去）——编号缺口不代表漏了检查。
 > 对账比较的是 `ledger-standard` 的 `subject_summary.csv`（按科目编码汇总的 debit_total / credit_total）。
 
 ## 已知边界（v0.1）

@@ -46,7 +46,7 @@
 - 合成样例端到端跑通：9 行 → 9 条分录 / 4 张凭证 / 6 个科目；
   试算：期初 125,000 = 125,000；本期 80,000 = 80,000；期末 185,000 = 185,000；
   对账 8 个末级科目，全部一致。样例底稿已提交进仓库。
-- 4 个工具加起来 80 个 unittest。
+- 4 个工具加起来 81 个 unittest（晚上 real test 后再 +3 = 84）。
 
 ### 下午：文档 + 交接
 
@@ -60,9 +60,9 @@
 
 ### 还没做（下一步按顺序）
 
-1. 稳定 ID（`issue_key` / `entry_key` 用 hash，重跑不变）
-2. `adjustment-import` + 调整层
-3. `audit-flow`（一条命令 + 闸门）
+1. `adjustment-import` + 调整层
+2. `audit-flow`（一条命令 + 闸门）
+3. `sample-select`（抽凭）
 4. `mapping-suggest`（AI 提 mapping）
 5. `ai-review-notes`、`template-import`、`voucher-extract`、`invoice-facts`、`finding-deliver`、`eval-kit`
 
@@ -103,3 +103,16 @@
 - 结论：方向不新、别人也刚起步；我们的区别是模板先行 / 代码算数 / 证据回源 / 调整层 / AI 隔离。
 - 学到最该马上用的三句话：**规则命中先全列再抽样；每张样本说清为什么；未核验 ≠ 已确认。**
 - 注意：大部分项目没有 license —— **只学思路，不抄代码。**
+
+
+## 2026-12-31 晚 — 第一次真实数据测试（脱敏）
+
+- 用户给了一批真实的「多维明细」：约 70 个 xlsx / 1.4 GB，按科目拆，一个文件 8 家单位、84/23/18 列不等。
+- 跑 `管理费用` (3,557 行)：第一次用 full_ledger 会全报借贷不平（按科目筛的明细，对方科目不在同一文件）
+  → `ledger-standard` 加 `scope: account_detail`（跳过 DQ-005/010/011）、`columns.company_column`（`单位` 列）。
+- 用 account_detail mode 跑了 8 个小文件（约 6 万行）+ 一个 10 万行分片：高 0 / 中 0 / 低 0 / 提示 2。
+  10 万行用了 31 秒、峰值 794 MB。
+- 和现成 `H08 管理费用` 底稿对：33 个末级科目逐项到分一致；
+  **发现 H08-2 明细表合计 = SUM(14:50) 把 3 个非末级行也加了 → 疑似多算**（差额=3 个父级行之和）。
+- 写 [FIRST-REAL-TEST.md](FIRST-REAL-TEST.md)。数据没有上传；只记结构 / 数量 / 结果。
+- 下一步：等科目余额表来跑 balance-standard；抽凭还没开始。

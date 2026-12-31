@@ -4,9 +4,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- 稳定 key：`entry_key`（`ek_...`）与 `issue_key`（`ik_...`），内容 hash，重跑不变；跨版本引用用它
+- `ledger-standard`：`columns.company_column`（一行一个公司）；`scope: account_detail`（按科目筛的明细：跳过 DQ-005/010/011）
+- 第一次真实数据测试记录：[docs/FIRST-REAL-TEST.md](docs/FIRST-REAL-TEST.md)（8 个科目约 6 万行 + 一个 10 万行分片）
+- `scripts/test_all.sh` 本地一键跑测试
+
 ### Planned（按顺序）
 
-- 稳定 ID：`issue_key` / `entry_key` 用 hash，重跑不变
 - `adjustment-import` + 调整层（未审 baseline + 调整单）
 - `audit-flow`：一条命令 + 红黄绿闸门 + `flow-status.json`
 - `mapping-suggest`（AI 提 mapping，人确认，表头指纹缓存）

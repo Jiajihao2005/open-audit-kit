@@ -31,13 +31,13 @@
 | `tools/ledger-standard` v0.1 | ✅ 序时账 → 标准分录 / 还原凭证 / 科目汇总 / 问题清单；12 条 DQ + 2 条 GAP |
 | `tools/balance-standard` v0.1 | ✅ 科目余额表 → 标准余额 / 层级 / 试算平衡 / 与序时账汇总对账 |
 | `tools/worksheet-builder` v0.1 | ✅ → 12 部分默认底稿 xlsx，`--include` / `--exclude` |
-| 80 个 unittest | ✅（26 + 20 + 20 + 14） |
+| 84 个 unittest | ✅（26 + 24 + 20 + 14） |
+| 第一次真实数据测试 | ✅ [FIRST-REAL-TEST.md](FIRST-REAL-TEST.md)：8 个科目约 6 万行 + 10 万行分片 |
+| 稳定 key | ✅ `entry_key` / `issue_key`（hash；重跑不变） |
 | 合成样例 | ✅ `tools/worksheet-builder/examples/`（含成品 xlsx）；**全部是合成数据，不是客户资料** |
 
 **没做的（不要以为有）**：
 
-- 「稳定 ID」：现在的 `ISS-0001` / `E000001` 是**按顺序编的**，重跑会变 → 在没改之前，
-  不要把它当成能跨版本引用的 ID（见下面的「坑」）。
 - `adjustment-import` 调整层 / 版本层（[ADJUSTMENTS.md](ADJUSTMENTS.md)）
 - `audit-flow`：一条命令跑完 + 闸门 + `flow-status.json`（现在要跑三条命令）
 - `mapping-suggest`：AI 看表头提 mapping（现在 mapping 是手写的）
@@ -48,17 +48,15 @@
 
 ## 下一步，按这个顺序
 
-### 1. 稳定 ID（先做这个，很小，但不做后面全断）
+### 1. 稳定 ID — ✅ 已完成（2026-12-31）
 
-现状：`ledger-standard` 的 `entry_id = E000001...` 是按行序；`issues` 的 `ISS-0001` 是按顺序。
-一旦重跑、换顺序、多一轮调整，号就变——`issue_ref` 和版本 diff 就没法引用。
-
-做法（建议）：
-
-- `issue_key = sha1(rule | company | period | voucher | sorted(src_rows))[:12]`
-- `entry_key = sha1(company | period | voucher | line | account_code | debit | credit)[:12]`
-- 原有展示用编号可以留；对外引用用 key。
-- 验收：同一份输入重跑，key 不变；改一行，只有受影响的 key 变。
+- 新增 `entry_key`（`ek_...`）与 `issue_key`（`ik_...`），都是内容 hash，重跑不变。
+  - `entry_key = sha1(company | period | voucher | line | account_code | debit | credit)[:12]`
+  - `issue_key = sha1(rule | company | period | voucher | sorted(rows) | title)[:12]`
+- 原展示用 `entry_id = E000001` / `id = ISS-0001` 还在（按顺序编，仅显示用）；
+  **跨版本引用请用 key**。
+- 已改 `ledger-standard` / `balance-standard` + 两个测试；
+  `ledger-entry.schema.json` 已加 `entry_key`。
 
 ### 2. 调整层（在 [ADJUSTMENTS.md](ADJUSTMENTS.md) 有完整设计）
 
@@ -121,6 +119,7 @@ docs/FLOW.md              全流程 + 词典
 docs/ROADMAP.md           做到哪 / 下一步
 docs/DECISIONS.md         决定记录（重要）
 docs/ADJUSTMENTS.md       调整层设计稿（未实现）
+docs/FIRST-REAL-TEST.md    第一次真实数据测试（脱敏）
 docs/HANDOFF.md           ← 你在这
 docs/RELATED-WORK.md      同类项目 & 学什么
 docs/TEMPLATE-FIRST.md    模板先行、AI 只在需要判断处
@@ -131,7 +130,8 @@ templates/                标准分录行 / 记账凭证 schema（草案）
 
 ## 怎么跑测试
 
-需要 Python ≥ 3.9 + `openpyxl`（read xlsx）。本机可以用 bundle 的 Python：
+最快：`bash scripts/test_all.sh`（自动跑下面四个）。需要 Python ≥ 3.9 + `openpyxl`（read xlsx）。
+CI（GitHub Actions）还缺：当前 token 没有 workflow scope。本机可以用 bundle 的 Python：
 
 ```bash
 PYTHONPATH=tools/evidence-lint/src    python3 -m unittest discover -s tools/evidence-lint/tests
@@ -146,7 +146,7 @@ PYTHONPATH=tools/worksheet-builder/src python3 -m unittest discover -s tools/wor
 
 - `worksheet-builder` **不写公式的缓存值**。openpyxl 不会算公式；要用 Excel / LibreOffice 打开才会计算。
   以后做自动校验要先 recalc（或另写一份算好的值），别看 `data_only` 读出来是 None 就以为有问题。
-- 现在已编的号（`E000001` / `ISS-0001`）**不稳定**，见上面「稳定 ID」。
+- `E000001` / `ISS-0001` 是按顺序的**展示号**，不稳定；**跨版本引用用 `entry_key` / `issue_key`**。
 - `balance-standard` 只按**末级科目**做试算平衡（父级会重复）；
   父级另有 `BA-005` 检查：上级 = 直接下级之和。
 - `ledger-standard` 的 `subject_summary.csv` 是「从序时账算出来的科目汇总」，

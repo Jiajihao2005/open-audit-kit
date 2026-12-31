@@ -15,7 +15,8 @@
 
 ## 立即下一步（按顺序，详见 HANDOFF）
 
-- [ ] 稳定 ID：issue_key / entry_key 用 hash，重跑不变（以后引用、版本 diff 都靠它）
+- [x] 稳定 ID：issue_key / entry_key 用 hash，重跑不变（已完成 2026-12-31）
+- [x] 第一次真实数据测试（8 科目 ~6 万行 + 10 万行分片）→ [FIRST-REAL-TEST.md](FIRST-REAL-TEST.md)
 - [ ] `adjustment-import` + 调整层：未审 baseline + 调整单，不重传整本账（见 ADJUSTMENTS.md）
 - [ ] `audit-flow`：一条命令跑完 + 红黄绿闸门 + `flow-status.json`
 - [ ] `mapping-suggest`：AI 看表头提 mapping；人确认 + 表头指纹缓存

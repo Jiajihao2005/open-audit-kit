@@ -103,6 +103,10 @@ class MappingTest(unittest.TestCase):
         with self.assertRaises(MappingError):
             validate_mapping(mapping)
 
+    def test_bad_scope(self):
+        with self.assertRaises(MappingError):
+            validate_mapping(make_mapping(scope="whatever"))
+
 
 class AnalyseTest(unittest.TestCase):
     def test_clean_ledger(self):
@@ -208,6 +212,56 @@ class AnalyseTest(unittest.TestCase):
         self.assertGreater(result.period_summary[0]["issues_high"], 0)
         self.assertIn("data_quality", {i["category"] for i in result.issues})
 
+    def test_company_column_splits_companies(self):
+        rows = []
+        for i, (idx, row) in enumerate(CLEAN_ROWS):
+            r = list(row)
+            r[0] = "公司甲" if i < 2 else "公司乙"
+            rows.append((idx, r))
+        mapping = make_mapping()
+        mapping["columns"]["company_column"] = "A"
+        result = analyse(rows, mapping)
+        self.assertEqual({e["company"] for e in result.entries}, {"公司甲", "公司乙"})
+        self.assertEqual(len(result.vouchers), 2)
+        self.assertEqual(len(result.summary), 4)  # (company, code) 各自一组
+        companies_in_summary = {row["company"] for row in result.summary}
+        self.assertEqual(companies_in_summary, {"公司甲", "公司乙"})
+
+    def test_account_detail_scope_skips_voucher_checks(self):
+        rows = list(CLEAN_ROWS) + [
+            (6, mkrow("2026-07-08", "记", "004", "支付咨询费", "660202", "管理费用—咨询费", "500", "0", "", "")),
+            (7, mkrow("2026-07-08", "记", "004", "支付咨询费", "1002", "银行存款", "0", "400", "", "")),
+        ]
+        full = analyse(rows, make_mapping())
+        self.assertIn("DQ-005", [i["rule"] for i in full.issues])
+        self.assertIn("DQ-010", [i["rule"] for i in full.issues])
+
+        detail = analyse(rows, make_mapping(scope="account_detail"))
+        rules = [i["rule"] for i in detail.issues]
+        self.assertNotIn("DQ-005", rules)
+        self.assertNotIn("DQ-010", rules)
+        self.assertNotIn("DQ-011", rules)
+        self.assertEqual(detail.stats["scope"], "account_detail")
+
+    def test_stable_keys_do_not_change_on_rerun(self):
+        a = analyse(CLEAN_ROWS, make_mapping())
+        b = analyse(CLEAN_ROWS, make_mapping())
+        keys_a = [entry["entry_key"] for entry in a.entries]
+        keys_b = [entry["entry_key"] for entry in b.entries]
+        self.assertEqual(keys_a, keys_b)
+        self.assertTrue(all(k.startswith("ek_") for k in keys_a))
+        self.assertEqual(len(keys_a), len(set(keys_a)))
+        issue_keys = [issue["issue_key"] for issue in a.issues]
+        self.assertEqual(len(issue_keys), len(set(issue_keys)))
+        self.assertTrue(all(k.startswith("ik_") for k in issue_keys))
+
+        rows = list(CLEAN_ROWS) + [
+            (6, mkrow("2026-07-09", "记", "005", "新增一张", "660202", "管理费用—咨询费", "10", "0", "", "")),
+            (7, mkrow("2026-07-09", "记", "005", "新增一张", "1002", "银行存款", "0", "10", "", "")),
+        ]
+        c = analyse(rows, make_mapping())
+        self.assertTrue(set(keys_a) <= {entry["entry_key"] for entry in c.entries})
+
 
 class OutputTest(unittest.TestCase):
     def test_write_outputs(self):
@@ -231,6 +285,7 @@ class OutputTest(unittest.TestCase):
                 entries = list(csv.DictReader(handle))
             self.assertEqual(len(entries), 4)
             self.assertEqual(entries[0]["entry_id"], "E000001")
+            self.assertTrue(entries[0]["entry_key"].startswith("ek_"))
             self.assertEqual(entries[0]["src_row"], "2")
             self.assertEqual(entries[0]["aux"], json.dumps({"往来单位": "示例客户"}, ensure_ascii=False))
 

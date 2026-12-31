@@ -35,7 +35,7 @@
 | `account_code` | 科目编码（必须能在科目余额表找到） |
 | `account_name` | 科目名称（展示用） |
 | `debit` / `credit` | 借方 / 贷方，2 位小数；一借一贷 |
-| `issue_ref` | 对应哪个问题（**稳定 ID**，见 HANDOFF 的下一步 1） |
+| `issue_ref` | 对应哪个问题（**`issue_key`**） |
 | `basis` | 依据 / 证据（要能回源） |
 | `status` | `proposed` / `accepted` / `posted` / `rejected` / `void` |
 

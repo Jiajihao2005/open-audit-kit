@@ -8,6 +8,8 @@
 
 ## 本地测试
 
+最快：`bash scripts/test_all.sh`（跑完 4 个工具的 unittest）。
+
 ```bash
 PYTHONPATH=tools/evidence-lint/src python3 -m unittest discover -s tools/evidence-lint/tests -v
 ```

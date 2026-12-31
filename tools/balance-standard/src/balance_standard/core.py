@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import re
 import unicodedata
@@ -123,6 +124,19 @@ def validate_mapping(mapping: dict) -> None:
         raise MappingError("映射单缺少 period（如 2026-07）")
     if not re.fullmatch(r"\d{4}-\d{2}", str(mapping["period"])):
         raise MappingError("period 必须是 YYYY-MM")
+
+
+
+def issue_key(issue: dict) -> str:
+    """稳定 key：规则 + 位置 + 标题；重跑不变（id 是顺序号，会变）。"""
+    location = issue.get("location") or {}
+    payload = [
+        issue.get("rule", ""), issue.get("company", ""), issue.get("period", ""),
+        issue.get("voucher", ""), sorted(int(row) for row in (location.get("rows") or [])),
+        issue.get("title", ""),
+    ]
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return "ik_" + hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
 
 
 @dataclass
@@ -392,6 +406,7 @@ def analyse_balances(
 
     for number, issue in enumerate(result.issues, start=1):
         issue["id"] = "BISS-%04d" % number
+        issue["issue_key"] = issue_key(issue)
 
     return result
 
@@ -486,6 +501,7 @@ def reconcile_with_ledger(
 
     for number, issue in enumerate(result.issues, start=1):
         issue["id"] = "BISS-%04d" % number
+        issue["issue_key"] = issue_key(issue)
 
     result.reconcile = reconcile
     result.stats["reconcile"] = {

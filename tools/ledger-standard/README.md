@@ -45,7 +45,16 @@ PYTHONPATH=src python3 -m ledger_standard examples/ledger-2026-07.xlsx \
 | `columns.account_code` / `columns.account_name` | 科目编码 / 名称（至少一个） |
 | `columns.debit` / `columns.credit` | 借方 / 贷方金额列（必填） |
 | `columns.aux` | 可选：辅助核算，`{"往来单位": "J", "部门": "K"}` |
+| `columns.company_column` | 可选：**每行一个公司**（如 `单位` 列）。给了它，就逐行取这个值当 `company`，`company` 字段只是兜底 |
+| `scope` | 可选：`full_ledger`（默认）或 `account_detail`（见下） |
 | `skip_rows_if_contains` | 整行任意单元格含这些词的，跳过。**跳过的行会记进 `excluded_rows.csv`，不是无声丢。** |
+
+### `scope: account_detail` —— 按科目筛出来的明细
+
+如果手里的表是**按科目导出的多维明细**（不是完整序时账），凭证的对方科目不在这个文件里：
+按凭证汇总的借贷一定不平、凭证号也一定是断的（因为你只拿了子集）。
+这时 mapping 里写 `"scope": "account_detail"`，会**跳过 DQ-005 借贷平衡、DQ-010 断号、DQ-011 单行凭证**；
+别的检查照旧。此时 `vouchers.json` 是**本科目范围内的凭证组**，不是完整凭证。
 
 ### 默认约定（v0.1）
 
@@ -71,13 +80,16 @@ PYTHONPATH=src python3 -m ledger_standard examples/ledger-2026-07.xlsx \
 `standard_entries.csv` 的列：
 
 ```
-entry_id, company, period, date, voucher, line, summary,
+entry_id, entry_key, company, period, date, voucher, line, summary,
 account_code, account_name, debit, credit, aux,
 src_file, src_sheet, src_row
 ```
 
 `line` 是同一张凭证里按原始行序的重排号（从 1 开始）。
 `src_row` 是它在 Excel 里的行号——任何一条都能回原表。
+
+**稳定 key**：`entry_id`（`E000001`）、`id`（`ISS-0001`）只是按顺序的展示号，重跑会变；
+跨版本引用用 `entry_key`（`ek_` + 12 位 hex）和 `issue_key`（`ik_` + 12 位 hex）——内容 hash，重跑不变。
 
 ## 问题清单
 
@@ -86,6 +98,7 @@ src_file, src_sheet, src_row
 ```json
 {
   "id": "ISS-0008",
+  "issue_key": "ik_5f2a1c9d4e3b",
   "rule": "DQ-005",
   "severity": "high",
   "category": "data_quality",

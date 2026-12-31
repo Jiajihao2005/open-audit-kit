@@ -11,11 +11,18 @@
 ```
 序时账.xlsx       → ledger-standard    → 标准分录 / 还原凭证 / 科目汇总 / 问题清单
 科目余额表.xlsx   → balance-standard   → 标准余额 / 试算平衡 / 和序时账对账
-                          ↓ 账表勾稽 + 闸门（不通过不出底稿）
+                          ↓ 账表勾稽（闸门 = 设计，audit-flow 还没做 ❌）
                    → worksheet-builder → 默认底稿 12 个部分（可开可关）
                           ↓
                    审计师：审计说明 / 结论 / 调整 / 抽凭 / 复核签字
 ```
+
+> ⚠️ **现状**：**闸门 (`audit-flow`) 还没做**——`worksheet-builder` 现在只渲染，不读 issues、不拦 high 问题。
+> 请先看 `issues.csv` 再生成底稿。
+>
+> 📌 **适用范围**：v0.1 只在**合成样例**（9 行）上跑通过，**从未跑过真实项目**；
+> 现在的规则都是「账内自洽」型，还没接发票 / 凭证包 OCR / 抽样；
+> `mapping.json` 还要手写（`mapping-suggest` 未做）。
 
 没接触过审计的人，看 [docs/FLOW.md](docs/FLOW.md)——整个流程、每一步在干什么、现在做到哪，用大白话写了一遍。
 
@@ -23,6 +30,7 @@
 版本看 [CHANGELOG.md](CHANGELOG.md)，决定看 [docs/DECISIONS.md](docs/DECISIONS.md)，
 现状和下一步看 [docs/HANDOFF.md](docs/HANDOFF.md)。
 同类项目和我们学什么： [docs/RELATED-WORK.md](docs/RELATED-WORK.md)。
+第一次真实数据测试： [docs/FIRST-REAL-TEST.md](docs/FIRST-REAL-TEST.md)。
 
 AI 审计最难的从来不是让模型「会说话」，而是让每一句结论都**站得住**：
 
@@ -162,6 +170,14 @@ evidence-lint: 2 findings, 1 passed, 1 failed
 - **不**替代审计师判断和签字——工具只负责把「证据站不站得住」先筛一遍；
 - **不**往仓库里放真实客户数据；
 - **不**绑定某一家模型。
+
+## 跑测试
+
+```bash
+bash scripts/test_all.sh
+```
+
+（需要 `python3` + `openpyxl`；可用 `PYTHON=/path/to/python bash scripts/test_all.sh` 指定解释器。）
 
 ## 参与
 

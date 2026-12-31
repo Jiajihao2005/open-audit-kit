@@ -30,6 +30,29 @@ class MappingError(ValueError):
     """映射单本身有问题，跑不了。"""
 
 
+
+def entry_key(entry: dict) -> str:
+    """稳定 key：同一内容重跑不变（展示用的 entry_id 是行序，会变）。"""
+    payload = [
+        entry.get("company", ""), entry.get("period", ""), entry.get("voucher", ""),
+        entry.get("line", 0), entry.get("account_code", ""), entry.get("debit", ""), entry.get("credit", ""),
+    ]
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return "ek_" + hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
+
+
+def issue_key(issue: dict) -> str:
+    """稳定 key：规则 + 位置 + 标题；重跑不变。"""
+    location = issue.get("location") or {}
+    payload = [
+        issue.get("rule", ""), issue.get("company", ""), issue.get("period", ""),
+        issue.get("voucher", ""), sorted(int(row) for row in (location.get("rows") or [])),
+        issue.get("title", ""),
+    ]
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return "ik_" + hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
+
+
 # ---------------------------------------------------------------------------
 # 解析小工具
 # ---------------------------------------------------------------------------
@@ -185,7 +208,10 @@ OPTIONAL_COLUMN_FIELDS = (
     "account_code",
     "account_name",
     "aux",
+    "company_column",
 )
+
+SCOPES = ("full_ledger", "account_detail")
 
 
 def validate_mapping(mapping: dict) -> None:
@@ -212,6 +238,10 @@ def validate_mapping(mapping: dict) -> None:
         int(mapping["data_start_row"])
     except (TypeError, ValueError):
         raise MappingError("data_start_row 必须是整数")
+
+    scope = mapping.get("scope", "full_ledger")
+    if scope not in SCOPES:
+        raise MappingError("scope 只能是 %s（现在是 %r）" % (" / ".join(SCOPES), scope))
 
     for name in REQUIRED_COLUMN_FIELDS:
         col_index(columns[name])
@@ -311,9 +341,11 @@ def analyse(
     columns = mapping["columns"]
     company = company or str(mapping.get("company") or "")
     sheet_name = source_sheet or str(mapping.get("sheet") or "")
+    scope = str(mapping.get("scope") or "full_ledger")
 
     indices: Dict[str, int] = {}
-    for name in ("date", "voucher", "summary", "account_code", "account_name", "debit", "credit", "voucher_type"):
+    for name in ("date", "voucher", "summary", "account_code", "account_name", "debit", "credit",
+                 "voucher_type", "company_column"):
         letter = columns.get(name)
         if letter:
             indices[name] = col_index(letter)
@@ -361,6 +393,7 @@ def analyse(
 
         data_rows += 1
         raw = {name: get(values, name) for name in indices}
+        row_company = cell_text(raw.get("company_column")) or company
         aux = {label: cell_text(values[index]) if index < len(values) else "" for label, index in aux_indices.items()}
         aux = {label: value for label, value in aux.items() if value}
 
@@ -373,7 +406,7 @@ def analyse(
                 "data_quality",
                 "日期无法解析",
                 "第 %d 行：%s" % (row_number, date_error),
-                company=company,
+                company=row_company,
                 period="",
                 voucher=cell_text(raw.get("voucher")),
                 file=source_file,
@@ -391,7 +424,7 @@ def analyse(
                 "data_quality",
                 "凭证号为空",
                 "第 %d 行没有凭证号，无法把它归进任何一张凭证。" % row_number,
-                company=company,
+                company=row_company,
                 period="",
                 voucher="",
                 file=source_file,
@@ -410,7 +443,7 @@ def analyse(
                 "data_quality",
                 "借方金额无法解析",
                 "第 %d 行：%s" % (row_number, debit_error),
-                company=company,
+                company=row_company,
                 period=date_iso[:7] if date_iso else "",
                 voucher=voucher_text,
                 file=source_file,
@@ -426,7 +459,7 @@ def analyse(
                 "data_quality",
                 "贷方金额无法解析",
                 "第 %d 行：%s" % (row_number, credit_error),
-                company=company,
+                company=row_company,
                 period=date_iso[:7] if date_iso else "",
                 voucher=voucher_text,
                 file=source_file,
@@ -458,7 +491,7 @@ def analyse(
                 "data_quality",
                 "科目为空",
                 "第 %d 行科目编码和科目名称都为空。" % row_number,
-                company=company,
+                company=row_company,
                 period=period,
                 voucher=voucher_text,
                 file=source_file,
@@ -476,7 +509,7 @@ def analyse(
                 "data_quality",
                 "摘要为空",
                 "第 %d 行摘要为空，无法从摘要判断业务实质。" % row_number,
-                company=company,
+                company=row_company,
                 period=period,
                 voucher=voucher_text,
                 file=source_file,
@@ -493,7 +526,7 @@ def analyse(
                 "同一行借贷同时有金额",
                 "第 %d 行借方 %s、贷方 %s 同时大于 0；一行分录通常只应记一边。"
                 % (row_number, fmt_amount(debit), fmt_amount(credit)),
-                company=company,
+                company=row_company,
                 period=period,
                 voucher=voucher_text,
                 file=source_file,
@@ -509,7 +542,7 @@ def analyse(
                 "data_quality",
                 "借贷都为 0",
                 "第 %d 行借方和贷方都是 0。" % row_number,
-                company=company,
+                company=row_company,
                 period=period,
                 voucher=voucher_text,
                 file=source_file,
@@ -521,7 +554,7 @@ def analyse(
         result.entries.append(
             {
                 "entry_id": "",
-                "company": company,
+                "company": row_company,
                 "period": period,
                 "date": date_iso,
                 "voucher": voucher_text,
@@ -552,6 +585,7 @@ def analyse(
 
     for number, entry in enumerate(result.entries, start=1):
         entry["entry_id"] = "E%06d" % number
+        entry["entry_key"] = entry_key(entry)
 
     # ---- 还原凭证 + 凭证级检查 -----------------------------------------
     vouchers: List[dict] = []
@@ -565,7 +599,7 @@ def analyse(
         voucher_number = items[0]["voucher_number"]
         rows_ = [item["src_row"] for item in items]
 
-        if not balanced:
+        if not balanced and scope != "account_detail":
             difference = debit_total - credit_total
             add_issue(
                 "DQ-005",
@@ -608,7 +642,7 @@ def analyse(
                 evidence="；".join("%s → %s" % (item["entry_id"], item["date"]) for item in items)[:500],
             )
 
-        if len(items) == 1:
+        if len(items) == 1 and scope != "account_detail":
             add_issue(
                 "DQ-011",
                 "low",
@@ -663,36 +697,37 @@ def analyse(
         if voucher["voucher_number"] is not None:
             by_series[(voucher["company"], voucher["period"], voucher["voucher_type"])].append(voucher["voucher_number"])
 
-    for (c_company, c_period, c_type), numbers in by_series.items():
-        distinct = sorted(set(numbers))
-        if len(distinct) < 2:
-            continue
-        expected = set(range(distinct[0], distinct[-1] + 1))
-        missing = sorted(expected - set(distinct))
-        if missing:
-            preview = "、".join(str(number) for number in missing[:20])
-            if len(missing) > 20:
-                preview += " 等"
-            add_issue(
-                "DQ-010",
-                "medium",
-                "data_quality",
-                "%s %s字凭证断号 %d 个" % (c_period, c_type or "(无类型)", len(missing)),
-                "凭证号 %d–%d 之间缺 %d 个号：%s。先确认是采集缺失，还是账上本来就没有。"
-                % (distinct[0], distinct[-1], len(missing), preview),
-                company=c_company,
-                period=c_period,
-                voucher="",
-                file=source_file,
-                sheet=sheet_name,
-                rows=[],
-                evidence="现存号：%s" % "、".join(str(number) for number in distinct[:30]),
-            )
+    if scope != "account_detail":
+        for (c_company, c_period, c_type), numbers in by_series.items():
+            distinct = sorted(set(numbers))
+            if len(distinct) < 2:
+                continue
+            expected = set(range(distinct[0], distinct[-1] + 1))
+            missing = sorted(expected - set(distinct))
+            if missing:
+                preview = "、".join(str(number) for number in missing[:20])
+                if len(missing) > 20:
+                    preview += " 等"
+                add_issue(
+                    "DQ-010",
+                    "medium",
+                    "data_quality",
+                    "%s %s字凭证断号 %d 个" % (c_period, c_type or "(无类型)", len(missing)),
+                    "凭证号 %d–%d 之间缺 %d 个号：%s。先确认是采集缺失，还是账上本来就没有。"
+                    % (distinct[0], distinct[-1], len(missing), preview),
+                    company=c_company,
+                    period=c_period,
+                    voucher="",
+                    file=source_file,
+                    sheet=sheet_name,
+                    rows=[],
+                    evidence="现存号：%s" % "、".join(str(number) for number in distinct[:30]),
+                )
 
     # ---- 科目汇总表 -----------------------------------------------------
-    sums: Dict[Tuple[str, str, str], dict] = {}
+    sums: Dict[Tuple[str, str, str, str], dict] = {}
     for entry in result.entries:
-        key = (entry["period"], entry["account_code"], entry["account_name"])
+        key = (entry["company"], entry["period"], entry["account_code"], entry["account_name"])
         bucket = sums.get(key)
         if bucket is None:
             bucket = sums[key] = {
@@ -724,7 +759,7 @@ def analyse(
                 "voucher_count": len(bucket["vouchers"]),
             }
         )
-    summary.sort(key=lambda item: (item["period"], item["account_code"], item["account_name"]))
+    summary.sort(key=lambda item: (item["company"], item["period"], item["account_code"], item["account_name"]))
     result.summary = summary
 
     # ---- 期间概览 --------------------------------------------------------
@@ -814,12 +849,14 @@ def analyse(
     # ---- 编 issue id + 统计 ---------------------------------------------
     for number, issue in enumerate(result.issues, start=1):
         issue["id"] = "ISS-%04d" % number
+        issue["issue_key"] = issue_key(issue)
 
     severity_counts = {severity: 0 for severity in SEVERITY_ORDER}
     for issue in result.issues:
         severity_counts[issue["severity"]] = severity_counts.get(issue["severity"], 0) + 1
 
     result.stats = {
+        "scope": scope,
         "data_rows": data_rows,
         "excluded_rows": len(result.excluded),
         "invalid_rows": invalid_rows,
@@ -848,6 +885,7 @@ def _write_csv(path: Path, rows: Sequence[dict], fieldnames: Sequence[str]) -> N
 
 ENTRY_FIELDS = [
     "entry_id",
+    "entry_key",
     "company",
     "period",
     "date",

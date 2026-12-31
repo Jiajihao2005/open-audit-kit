@@ -117,6 +117,8 @@ class AnalyseTest(unittest.TestCase):
         self.assertIn("BA-006", rules)
         issue = next(i for i in result.issues if i["rule"] == "BA-004")
         self.assertEqual(issue["location"]["rows"], [3])
+        self.assertTrue(all(i["issue_key"].startswith("ik_") for i in result.issues))
+        self.assertEqual(len({i["issue_key"] for i in result.issues}), len(result.issues))
 
     def test_parent_child_mismatch(self):
         rows = [list(row) for row in ROWS]
@@ -197,6 +199,7 @@ class ReconcileTest(unittest.TestCase):
         self.assertIn("RC-001", rules)
         mismatch = [i for i in result.issues if i["rule"] == "RC-001"][0]
         self.assertIn("1002", mismatch["title"])
+        self.assertTrue(all(i.get("issue_key", "").startswith("ik_") for i in result.issues))
 
     def test_missing_accounts(self):
         result = analyse_balances(numbered(ROWS), make_mapping())
