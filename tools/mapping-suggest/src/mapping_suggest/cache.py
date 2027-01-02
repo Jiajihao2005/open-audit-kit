@@ -1,7 +1,7 @@
 """按表头指纹缓存「人确认过」的 mapping（同格式下次 0 次 AI）。
 
-缓存文件默认放用户缓存目录（macOS：~/Library/Caches/open-audit-kit/mapping-cache.json；
-其它系统：$XDG_CACHE_HOME 或 ~/.cache/open-audit-kit/mapping-cache.json）；
+缓存文件默认放用户缓存目录（macOS：~/Library/Caches/shenji-audit/mapping-cache.json；
+其它系统：$XDG_CACHE_HOME 或 ~/.cache/shenji-audit/mapping-cache.json）；
 可用环境变量 OAK_AI_CACHE_DIR 改目录。
 """
 
@@ -27,7 +27,7 @@ def cache_dir(environ: Optional[Mapping[str, str]] = None) -> Path:
         base = Path.home() / "Library" / "Caches"
     else:
         base = Path(env.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
-    return base / "open-audit-kit"
+    return base / "shenji-audit"
 
 
 def cache_file(environ: Optional[Mapping[str, str]] = None) -> Path:

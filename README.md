@@ -1,8 +1,51 @@
-# Open Audit Kit
+# 审迹 · Shenji
 
-> 开源 AI 审计工具箱 —— 先把小工具做对，再攒成一张审计工作台。
+> 开源 AI 审计底稿引擎 —— 先把账落成模板，代码算，AI 只做需要想的部分。
+>
+> 曾用名：Open Audit Kit。仓库：<https://github.com/Jiajihao2005/shenji-audit>
 >
 > **接手的人 / 下一个 AI 先读：[docs/HANDOFF.md](docs/HANDOFF.md)**（现状、决定、下一步都在仓库里）。
+
+## 关于我
+
+我是大学生，正在审计行业实习。这个项目是做来玩的：
+
+- 做成了：能帮审计同行省一点重复劳动、提一点效率；
+- 没做成：就当我的作品集。
+
+不是任何事务所的正式产品，也不是中注协 / 财政部模板；请别直接拿它签字或出具报告。
+
+更多：[文档地图](docs/README.md) · [作者](docs/AUTHOR.md) · [差异化](docs/DIFFERENTIATION.md) · [FAQ](docs/FAQ.md)
+
+## 项目状态（2027-01-02）
+
+**整个流程都在这个仓库里**——从想法到代码到决定：
+[FLOW](docs/FLOW.md)（流程）· [PRINCIPLES](docs/PRINCIPLES.md)（原则）· [ROADMAP](docs/ROADMAP.md)（做到哪）·
+[HANDOFF](docs/HANDOFF.md)（接手先读）· [DECISIONS](docs/DECISIONS.md)（决定）· [DEVLOG](docs/DEVLOG.md)（过程留痕）·
+[CHANGELOG](CHANGELOG.md)（版本）。
+
+**还在做。** 现在是 v0.1（101 个测试）；还缺调整层、抽凭、自定义底稿、AI 判断……
+接下来做 `mapping-suggest`、`template-import`（见 [ROADMAP](docs/ROADMAP.md)）。
+
+更新节奏随缘——**有人看、有人用、有人提意见，就更；没人看就当作品集。**
+觉得有用：给个 star，或者开个 issue 说你想用它做什么。
+
+## 目标
+
+**让一个实习生，用正常的 Excel / 浏览器，就能把「导账 → 找问题 → 抽凭 → 透视」全走完。**
+
+- 原来要人一根根翻的：导账、找问题、抽凭、看数、出底稿 → 机器 + AI 先做。
+- AI 负责发现、提出、初步判断；**最终判断和签字是专业的人**（也可以让 AI 来看、给意见）。
+- **融入工作流，不当负担**：不重填一遍表、不学命令、不记 prompt；用他本来就在用的 Excel / 浏览器。
+
+## 我们的分工：代码算，AI 认，人签字
+
+**能用代码的，用代码；不能用代码的，才用 AI。**
+
+- **代码算**：读金额、借贷平衡、汇总、试算、断号、勾稽、比对 —— 算得对、可复现。
+- **AI 认**：认表头 / 列映射、认业务语义、写草稿 —— 千变万化的表格靠它。
+- **人判断**：结论、调整、签字。
+- 不让 AI 直接算账：算术和汇总交给代码，不是让 AI 「看着差不多」。
 
 ## 30 秒看懂
 
@@ -55,12 +98,12 @@ AI 审计最难的从来不是让模型「会说话」，而是让每一句结�
 
 | 工具 | 一句话 | 状态 |
 | --- | --- | --- |
-| [evidence-lint](tools/evidence-lint/) | 每条 finding 的引文，是否真在原文里？ | ✅ v0.1 |
-| [ledger-standard](tools/ledger-standard/) | 序时账 → 标准分录 / 还原凭证 / 科目汇总表 / 问题清单 | ✅ v0.1 |
-| [balance-standard](tools/balance-standard/) | 科目余额表 → 标准余额 / 试算平衡 / 和序时账对账 | ✅ v0.1 |
-| [worksheet-builder](tools/worksheet-builder/) | 上面两个的产出 → 默认审计底稿：每个科目「程序表 / 审定表 / 明细表」+ 10 个全局部分（可开关） | ✅ v0.1 |
-| [mapping-suggest](tools/mapping-suggest/) | AI 看表头提出 mapping（列 → 字段），代码校验、人确认、表头指纹缓存；**AI 不碰金额** | ✅ v0.1 |
-| [audit-workbench](tools/audit-workbench/) | 本地工作台：上传账表 → 检查 / 闸门 → 出底稿；带引文回查、AI 识别格式提 mapping | ✅ v0.1 |
+| [evidence-lint](tools/evidence-lint/) · 引文回查 | 每条 finding 的引文，是否真在原文里？ | ✅ v0.1 |
+| [ledger-standard](tools/ledger-standard/) · 序时账标准化 | 序时账 → 标准分录 / 还原凭证 / 科目汇总表 / 问题清单 | ✅ v0.1 |
+| [balance-standard](tools/balance-standard/) · 科目余额表标准化 | 科目余额表 → 标准余额 / 试算平衡 / 和序时账对账 | ✅ v0.1 |
+| [worksheet-builder](tools/worksheet-builder/) · 底稿生成 | 上面两个的产出 → 默认审计底稿：每个科目「程序表 / 审定表 / 明细表」+ 10 个全局部分（可开关） | ✅ v0.1 |
+| [mapping-suggest](tools/mapping-suggest/) · 映射建议 | AI 看表头提出 mapping（列 → 字段），代码校验、人确认、表头指纹缓存；**AI 不碰金额** | ✅ v0.1 |
+| [audit-workbench](tools/audit-workbench/) · 审计工作台 | 本地工作台：上传账表 → 检查 / 闸门 → 出底稿；带引文回查、AI 识别格式提 mapping | ✅ v0.1 |
 | [ledger-entry.schema.json](templates/ledger-entry.schema.json) | 标准分录行的固定模板 | ✅ v0.1 |
 | [templates/voucher.schema.json](templates/voucher.schema.json) | 记账凭证的固定模板（草案） | 🚧 draft |
 | voucher-extract | 凭证包 → 纯文本语料（PDF / OFD / XLSX / 图片 OCR） | 计划 |
@@ -125,8 +168,8 @@ AI 写审计发现时最爱干的事：把原文「意译」成一句更好看�
 `evidence-lint` 只做一件事：**把 findings 里的引文回查原文语料，逐段核对；找不到就红。**
 
 ```bash
-git clone https://github.com/Jiajihao2005/open-audit-kit.git
-cd open-audit-kit
+git clone https://github.com/Jiajihao2005/shenji-audit.git
+cd shenji-audit
 
 # 零第三方依赖，可直接安装
 python3 -m pip install -e tools/evidence-lint

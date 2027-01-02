@@ -25,6 +25,13 @@
   新接口 `POST /api/mapping/suggest`；`/api/health` 返回 `ai` 配置状态；提交成功后按表头指纹记住 mapping
 - `ledger-standard` / `balance-standard`：未映射列原样收进 `extras`（兜底层），不再静默丢弃（CSV 新列 `extras` + JSON）
 
+
+### 名字
+
+- 项目改名：**审迹 · Shenji**（曾用名 Open Audit Kit）；GitHub 仓库 `Jiajihao2005/shenji-audit`（旧链接自动跳转）。
+- README 加了「关于我」：大学生、审计行业实习、做着玩——做成提效，没成当作品集；不是事务所产品/官方模板。
+- 四个工具加中文称呼：引文回查 / 序时账标准化 / 科目余额表标准化 / 底稿生成 / 审计工作台。
+
 ### Planned（按顺序）
 
 - 工作台「选表拼接」UI（勾选要哪些表 → 组成底稿）

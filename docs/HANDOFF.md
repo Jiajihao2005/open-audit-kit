@@ -48,6 +48,25 @@
 - `sample-select` / `sample-test` 抽凭（只有设计稿 [SAMPLING.md](SAMPLING.md)）
 - 权限、审计轨迹、上传到别的机器（工作台目前是单机本地、无鉴权）
 
+
+
+## 现在（2027-01-02）
+
+**下一件：`template-import`。** 完整顺序见 [ROADMAP.md](ROADMAP.md) 的「下一步（v0.2，按顺序）」：
+
+1. `mapping-suggest`（**已完成 2027-01-02**：AI 看表头提 mapping + 代码校验 + 人确认 + 表头指纹缓存；工作台已接）
+2. `template-import`（现在做）
+3. `store` SQLite + 版本 + 数据浏览器 + 只读 SQL
+4. `sample-select` / `sample-test`
+5. `adjustment-import`
+6. `ai-review-notes`
+7. 问数 / 聊天
+
+范围约定：只收完整序时账（同公司同期间全科目全凭证）+ 同期间科目余额表；
+**不做分片自动拼接**；`account_detail` 只出标准数据。新决定见 [DECISIONS.md](DECISIONS.md) D-17 / D-18（AI 提 mapping 的边界见 D-19）。
+
+下面旧编号的「下一步」留作设计参考；按上面这个顺序走。
+
 ## 下一步，按这个顺序
 
 ### 0. 底稿按科目重写 — ✅ 已完成（2027-01-02）
@@ -186,7 +205,7 @@ PYTHONPATH=tools/audit-workbench/src  python3 -m unittest discover -s tools/audi
 - 我们这里的 `high` 是**数据质量阻断**（比如借贷不平），不是「审计风险高」。
 - 金额正负：`ledger-standard` 接受红字负数；`balance-standard` 用「借 − 贷」净额表示余额方向
   （正=借方，负=贷方）。
-- 还没用**任何真实项目数据**跑过：全部是合成样例 + unittest。
+- 只做过第一次真实数据测试（[FIRST-REAL-TEST.md](FIRST-REAL-TEST.md)）；还不是完整项目验收，其余是合成样例 + unittest。
 
 ## 提交约定
 

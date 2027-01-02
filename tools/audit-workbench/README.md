@@ -49,7 +49,7 @@ AI 端点用环境变量配置（在启动工作台之前设）：
 | `OAK_AI_MODEL` | 模型名 |
 | `OAK_AI_API_KEY` | API key（本地模型可空） |
 | `OAK_AI_TIMEOUT` | 超时秒数（默认 60） |
-| `OAK_AI_CACHE_DIR` | 缓存目录（默认用户缓存目录下的 `open-audit-kit`） |
+| `OAK_AI_CACHE_DIR` | 缓存目录（默认用户缓存目录下的 `shenji-audit`） |
 
 没配 AI 也能用：mapping 仍然可以上传 / 手写；页面顶部会提示「AI 未配置」。
 

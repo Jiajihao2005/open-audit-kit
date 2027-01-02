@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 THIS = Path(__file__).resolve()
-TOOLS_DIR = THIS.parents[3]  # .../open-audit-kit/tools
+TOOLS_DIR = THIS.parents[3]  # .../shenji-audit/tools
 
 VERSION = "0.1.0"
 

@@ -186,7 +186,7 @@ def _build_cover(ws, data: WorkbookData, enabled: set) -> None:
             ws.cell(row=row, column=2).border = Border(bottom=THIN)
         row += 1
     ws.cell(row=12, column=1, value="编制依据：中国注册会计师审计准则第 1131 号——审计工作底稿")
-    ws.cell(row=13, column=1, value="模板：Open Audit Kit / worksheet-builder v0.1（默认底稿）")
+    ws.cell(row=13, column=1, value="模板：审迹 Shenji / worksheet-builder v0.1（默认底稿）")
     ws.cell(row=14, column=1,
             value="声明：本工作簿的数字来自被审计单位提供的序时账、科目余额表，未经审计；须经注册会计师复核并签署。")
     ws.cell(row=14, column=1).font = SUB_FONT
@@ -656,7 +656,7 @@ def _build_notes(ws, data: WorkbookData, enabled: set) -> None:
     ws["A1"].font = TITLE_FONT
     lines = [
         "",
-        "本工作簿由 Open Audit Kit / worksheet-builder v0.1 自动生成。",
+        "本工作簿由 审迹 Shenji / worksheet-builder v0.1 自动生成。",
         "",
         "输入：",
         "  · ledger-standard 的输出（standard_entries / subject_summary / issues）",
@@ -733,7 +733,7 @@ def build_workbook(data: WorkbookData, enabled: Sequence[str] | None = None) -> 
         _BUILDERS[spec["key"]](ws, data, enabled_set)
 
     workbook.properties.title = "审计工作底稿 - %s" % data.company
-    workbook.properties.creator = "Open Audit Kit / worksheet-builder"
+    workbook.properties.creator = "Shenji / worksheet-builder"
     return workbook
 
 

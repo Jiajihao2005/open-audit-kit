@@ -1,4 +1,4 @@
-# 参与 Open Audit Kit
+# 参与审迹 Shenji
 
 1. 一个工具一个目录：`tools/<name>/`，自带 `README.md`、`pyproject.toml`、`tests/`。
 2. 工具要能单独安装、单独运行；测试用 `unittest` 跑得通；尽量只用标准库。

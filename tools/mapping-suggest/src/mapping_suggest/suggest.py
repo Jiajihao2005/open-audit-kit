@@ -26,7 +26,7 @@ VERSION = "0.1.0"
 PROMPT_VERSION = "mapping-suggest/v1"
 KINDS = ("ledger", "balance")
 
-_TOOLS_DIR = Path(__file__).resolve().parents[3]  # .../open-audit-kit/tools
+_TOOLS_DIR = Path(__file__).resolve().parents[3]  # .../shenji-audit/tools
 
 
 class SuggestError(ValueError):

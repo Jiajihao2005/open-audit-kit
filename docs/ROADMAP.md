@@ -14,18 +14,23 @@
 - [x] 合成样例（`tools/evidence-lint/examples/`、`tools/ledger-standard/examples/`）
 - [ ] GitHub Actions 跑通（token 缺 workflow scope，回头补）
 
-## 立即下一步（按顺序，详见 HANDOFF）
+## 下一步（v0.2，按顺序）
 
-- [x] 稳定 ID：issue_key / entry_key 用 hash，重跑不变（已完成 2026-12-31）
-- [x] 第一次真实数据测试（8 科目 ~6 万行 + 10 万行分片）→ [FIRST-REAL-TEST.md](FIRST-REAL-TEST.md)
-- [x] `audit-workbench`：上传账表 → 检查 / 闸门 → 出底稿（本地工作台，替掉原 `audit-flow` CLI）
-- [x] 底稿重写：按报表项目分科目，每个一级科目程序表 / 审定表 / 明细表三件套 + 全局 10 部分（2027-01-02）
-- [ ] 工作台「选表拼接」：勾选要哪些表 → 点一下组成底稿 → 下载（透传 `--include` / `--exclude`，可加上期余额表）
-- [ ] `adjustment-import` + 调整层：未审 baseline + 调整单，不重传整本账（见 ADJUSTMENTS.md）
-- [x] `mapping-suggest`：AI 看表头提 mapping；人确认 + 表头指纹缓存（2027-01-02）
-- [x] 兜底层 `extras`：未映射列原样存档，不丢、不硬解释（2027-01-02）
-- [ ] `ai-review-notes`：每次独立调用，写审计说明草稿，带证据
-- [ ] `template-import`：上传别家底稿（AI 只提 mapping）
+> 范围约定（2027-01-02）：**v0.2 只收完整序时账** —— 同一公司、同一期间、全部科目/凭证都在一份里，
+> 再加同期间科目余额表。**不做分片自动拼接**；`account_detail`（科目明细）只出标准数据，不出完整底稿。
+> 「完整」也不等于「正确」，借贷平 / 勾稽照查。
+
+- [x] **1. `mapping-suggest`**（**已完成 2027-01-02**）—— AI 看表头画像（不给全表、不碰金额）提 mapping；
+  代码校验 + 人确认 + 表头指纹缓存；认不准的写 `uncertain`；提的 mapping 必须过 `validate_mapping`
+- [ ] **2. `template-import`** —— 上传自定义底稿 → AI 认版式 → 人确认 → 代码填数（数字不交给 AI）
+- [ ] **3. `store`（SQLite）+ 版本** —— `source_batch` / `version` / `current_version`；
+  数据浏览器 + 只读 SQL 控制台；调整是「层」不是覆盖；回滚 = 移动指针 + 留痕
+- [ ] **4. `sample-select` / `sample-test`** —— 抽凭（见 [SAMPLING.md](SAMPLING.md)）
+- [ ] **5. `adjustment-import`** —— 调整层（见 [ADJUSTMENTS.md](ADJUSTMENTS.md)）
+- [ ] **6. `ai-review-notes`** —— 每次独立调用，写审计说明草稿，带证据
+- [ ] **7. 问数 / 聊天** —— AI 把问题翻成只读查询 → 代码取数 → 带来源回答（最后做）
+
+已完成的在下面 Stage 0 / Stage 1；**不要**再做 `audit-flow` 那类独立 CLI，也不要自动拼接分片。
 
 ## Stage 1 — 数据入口：序时账 → 标准表
 

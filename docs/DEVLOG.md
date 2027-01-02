@@ -169,4 +169,12 @@
   建议展示 `uncertain` / `notes` + 可改 textarea；`/api/health` 加 `ai`；提交成功后自动按指纹记住 mapping。
 - 兜底层：`ledger-standard` / `balance-standard` 把未映射列原样收进 `extras`（CSV 列 + JSON），不丢、不硬解释。
 - 测试：mapping-suggest 51（本地假 AI HTTP 服务器，不联网）、工作台 15 → 24（含一条走真 HTTP 的 /api/mapping/suggest 冒烟）、ledger 25 → 29、balance 21 → 23；
-  总数 105 → 171。新增 DECISIONS D-17。
+  总数 105 → 171。新增 DECISIONS D-19。
+
+## 2027-01-02 — 改名：审迹 · Shenji
+
+- 项目改名为「审迹 · Shenji」；GitHub repo `open-audit-kit` → `shenji-audit`（旧链接自动跳转）。
+- README 加了「关于我」：大学生、在审计行业实习、做着玩；做成提效、没成当作品集；
+  不是事务所产品 / 官方模板，别直接拿去签字。
+- 四个工具加中文称呼：引文回查 / 序时账标准化 / 科目余额表标准化 / 底稿生成 / 审计工作台。
+- 原因：`Open Audit Kit` 太泛且撞名（安全审计、AI agent 监管都有同名项目）；中文名让人一眼知道是干嘛的。

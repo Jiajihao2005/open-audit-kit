@@ -2,7 +2,7 @@
 
 > 让 AI 看账表的**表头与前几行**，判断「哪一列是什么」，提出一份 `mapping.json`；代码校验，人确认后再用。
 
-这是 Open Audit Kit 里「账 → 模板」的翻译层。以前 `mapping.json` 要手写；
+这是 审迹 Shenji 里「账 → 模板」的翻译层。以前 `mapping.json` 要手写；
 现在 AI 先提一版，人核对（可改）后提交。**AI 只提列的位置，不碰金额。**
 
 ## 为什么不是「AI 直接读账」
@@ -24,7 +24,7 @@
 | `OAK_AI_MODEL` | 模型名，如 `qwen2.5:7b` / `deepseek-chat` / `claude-sonnet-5-5` |
 | `OAK_AI_API_KEY` | API key（本地模型可空） |
 | `OAK_AI_TIMEOUT` | 超时秒数（默认 60） |
-| `OAK_AI_CACHE_DIR` | 缓存目录（默认 macOS `~/Library/Caches/open-audit-kit`，其它 `$XDG_CACHE_HOME` 或 `~/.cache/open-audit-kit`） |
+| `OAK_AI_CACHE_DIR` | 缓存目录（默认 macOS `~/Library/Caches/shenji-audit`，其它 `$XDG_CACHE_HOME` 或 `~/.cache/shenji-audit`） |
 
 没配 `OAK_AI_BASE_URL` / `OAK_AI_MODEL` 时，命令会提示缺什么（退出码 2）。
 

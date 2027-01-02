@@ -36,7 +36,7 @@ from . import flow
 from .store import RunStore, now_iso, safe_filename, unique_path
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
-TOOLS_DIR = Path(__file__).resolve().parents[3]  # .../open-audit-kit/tools（仓库里）
+TOOLS_DIR = Path(__file__).resolve().parents[3]  # .../shenji-audit/tools（仓库里）
 EXAMPLES_DIR = TOOLS_DIR / "worksheet-builder" / "examples"
 LINT_EXAMPLES_DIR = TOOLS_DIR / "evidence-lint" / "examples"
 
