@@ -15,7 +15,7 @@
 
 不是任何事务所的正式产品，也不是中注协 / 财政部模板；请别直接拿它签字或出具报告。
 
-更多：[作者](docs/AUTHOR.md) · [差异化](docs/DIFFERENTIATION.md) · [FAQ](docs/FAQ.md)
+更多：[文档地图](docs/README.md) · [作者](docs/AUTHOR.md) · [差异化](docs/DIFFERENTIATION.md) · [FAQ](docs/FAQ.md)
 
 ## 项目状态（2027-01-02）
 

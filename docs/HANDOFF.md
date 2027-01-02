@@ -51,7 +51,7 @@
 
 ## 现在（2027-01-02）
 
-**下一件动手做：`mapping-suggest`。** 完整顺序见 [ROADMAP.md](ROADMAP.md) 的「下一步（v0.2，按顺序）」：
+**下一件：`mapping-suggest`（用户说已在做 / 进行中）。** 完整顺序见 [ROADMAP.md](ROADMAP.md) 的「下一步（v0.2，按顺序）」：
 
 1. `mapping-suggest`（现在做）
 2. `template-import`
@@ -180,7 +180,7 @@ PYTHONPATH=tools/audit-workbench/src  python3 -m unittest discover -s tools/audi
 - 我们这里的 `high` 是**数据质量阻断**（比如借贷不平），不是「审计风险高」。
 - 金额正负：`ledger-standard` 接受红字负数；`balance-standard` 用「借 − 贷」净额表示余额方向
   （正=借方，负=贷方）。
-- 还没用**任何真实项目数据**跑过：全部是合成样例 + unittest。
+- 只做过第一次真实数据测试（[FIRST-REAL-TEST.md](FIRST-REAL-TEST.md)）；还不是完整项目验收，其余是合成样例 + unittest。
 
 ## 提交约定
 

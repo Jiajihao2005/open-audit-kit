@@ -20,7 +20,7 @@
 > 再加同期间科目余额表。**不做分片自动拼接**；`account_detail`（科目明细）只出标准数据，不出完整底稿。
 > 「完整」也不等于「正确」，借贷平 / 勾稽照查。
 
-- [ ] **1. `mapping-suggest`**（**现在做**）—— 先用代码别名匹配，认不准的才问 AI；
+- [ ] **1. `mapping-suggest`**（**进行中**——用户说已在做，先等它落地，不重复造）—— 先用代码别名匹配，认不准的才问 AI；
   人确认 + 表头指纹缓存；提的 mapping 必须过 `validate_mapping`
 - [ ] **2. `template-import`** —— 上传自定义底稿 → AI 认版式 → 人确认 → 代码填数（数字不交给 AI）
 - [ ] **3. `store`（SQLite）+ 版本** —— `source_batch` / `version` / `current_version`；
