@@ -363,6 +363,21 @@ class CliTest(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertIn("找不到 sheet", err.getvalue())
 
+    def test_corrupt_xlsx_exit_two(self):
+        """坏文件（不是 zip / 不是真 xlsx）要友好报错退出 2，不能 traceback。"""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            xlsx = root / "坏文件.xlsx"
+            xlsx.write_bytes(b"this is not a zip file")
+            mapping_path = root / "mapping.json"
+            mapping_path.write_text(json.dumps(make_mapping(), ensure_ascii=False), encoding="utf-8")
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code = main([str(xlsx), "--mapping", str(mapping_path), "--out", str(root / "out")])
+            self.assertEqual(code, 2)
+            self.assertIn("读不了 xlsx 文件", err.getvalue())
+            self.assertNotIn("Traceback", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

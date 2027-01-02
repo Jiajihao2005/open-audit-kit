@@ -116,3 +116,20 @@
   **发现 H08-2 明细表合计 = SUM(14:50) 把 3 个非末级行也加了 → 疑似多算**（差额=3 个父级行之和）。
 - 写 [FIRST-REAL-TEST.md](FIRST-REAL-TEST.md)。数据没有上传；只记结构 / 数量 / 结果。
 - 下一步：等科目余额表来跑 balance-standard；抽凭还没开始。
+
+## 2026-12-31 深夜 — 缝成一个能用的成品：audit-workbench
+
+- 之前那版 `audit-flow`（纯 CLI 编排）被回退。这次重新缝，方向换成**本地工作台**：
+  一个标准库 HTTP 服务 + 一个无依赖 HTML 页面，上传账表就自动跑
+  `ledger-standard` → `balance-standard` → 闸门 → `worksheet-builder`；另接一个 `evidence-lint` 引文回查。
+- 只做编排 + 界面，不把计算挪进去；每个小工具仍独立可跑、可单测。
+- 闸门是真的：high → blocked、不出底稿（重跑会先清掉旧底稿）；缺 balance → missing_balance；全绿 → built。
+- 顺手修了一个实测出来的真问题：坏 xlsx（不是 zip / 加密）会让 ledger/balance **直接 traceback**，
+  现在两个工具的 `workbook.py` 都改成友好报错、exit 2，并各补一个测试。
+- 后端只用 `http.server` + `openpyxl`；multipart 用标准库 email 解析（不依赖已废弃的 cgi）。
+  中文文件名、真实上传都过了冒烟测试。
+- 新增 15 个测试：编排的 built / blocked / missing_balance / error / 重跑清旧底稿，
+  HTTP 的 health / example / lint / 列表、multipart 解析、文件名清理、真 HTTP 冒烟。
+- 测试总数 84 → 101（ledger +1、balance +1、audit-workbench +15）。
+- 前端一切从简，先保证功能；风格以后再调。
+- 写进 DECISIONS D-16、README、FLOW、ROADMAP、HANDOFF。

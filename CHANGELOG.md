@@ -10,11 +10,12 @@
 - `ledger-standard`：`columns.company_column`（一行一个公司）；`scope: account_detail`（按科目筛的明细：跳过 DQ-005/010/011）
 - 第一次真实数据测试记录：[docs/FIRST-REAL-TEST.md](docs/FIRST-REAL-TEST.md)（8 个科目约 6 万行 + 一个 10 万行分片）
 - `scripts/test_all.sh` 本地一键跑测试
+- `tools/audit-workbench` v0.1 —— 本地工作台：上传账表 → 检查 / 闸门 → 出底稿，另接 `evidence-lint` 引文回查（见 [DECISIONS D-16](docs/DECISIONS.md)）
+- `ledger-standard` / `balance-standard`：坏 xlsx（非 zip / 加密）友好报错、exit 2，不再 traceback
 
 ### Planned（按顺序）
 
 - `adjustment-import` + 调整层（未审 baseline + 调整单）
-- `audit-flow`：一条命令 + 红黄绿闸门 + `flow-status.json`
 - `mapping-suggest`（AI 提 mapping，人确认，表头指纹缓存）
 - `sample-select` / `sample-test` 抽凭选样（见 docs/SAMPLING.md）
 - `ai-review-notes`（每次独立调用）、`template-import`

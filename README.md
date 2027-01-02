@@ -11,16 +11,17 @@
 ```
 序时账.xlsx       → ledger-standard    → 标准分录 / 还原凭证 / 科目汇总 / 问题清单
 科目余额表.xlsx   → balance-standard   → 标准余额 / 试算平衡 / 和序时账对账
-                          ↓ 账表勾稽（闸门 = 设计，audit-flow 还没做 ❌）
+                          ↓ 账表勾稽 → 闸门（audit-workbench：high 拦住，不出底稿）
                    → worksheet-builder → 默认底稿 12 个部分（可开可关）
                           ↓
                    审计师：审计说明 / 结论 / 调整 / 抽凭 / 复核签字
 ```
 
-> ⚠️ **现状**：**闸门 (`audit-flow`) 还没做**——`worksheet-builder` 现在只渲染，不读 issues、不拦 high 问题。
-> 请先看 `issues.csv` 再生成底稿。
+> ✅ **闸门是真的了**：`audit-workbench` 上传账表后自动跑完整条线，
+> 有 high 问题 → `state=blocked`、**不生成** `audit-workbook.xlsx`；通过才生成。
+> 直接调 `worksheet-builder` 仍是只渲染、不检查 issues。
 >
-> 📌 **适用范围**：v0.1 只在**合成样例**（9 行）上跑通过，**从未跑过真实项目**；
+> 📌 **适用范围**：v0.1 只在**合成样例**上跑通过，真实数据只单独验证过 `ledger-standard`；
 > 现在的规则都是「账内自洽」型，还没接发票 / 凭证包 OCR / 抽样；
 > `mapping.json` 还要手写（`mapping-suggest` 未做）。
 
@@ -57,6 +58,7 @@ AI 审计最难的从来不是让模型「会说话」，而是让每一句结�
 | [ledger-standard](tools/ledger-standard/) | 序时账 → 标准分录 / 还原凭证 / 科目汇总表 / 问题清单 | ✅ v0.1 |
 | [balance-standard](tools/balance-standard/) | 科目余额表 → 标准余额 / 试算平衡 / 和序时账对账 | ✅ v0.1 |
 | [worksheet-builder](tools/worksheet-builder/) | 上面两个的产出 → 默认审计底稿（12 个部分，可开关） | ✅ v0.1 |
+| [audit-workbench](tools/audit-workbench/) | 本地工作台：上传账表 → 检查 / 闸门 → 出底稿；带引文回查 | ✅ v0.1 |
 | [ledger-entry.schema.json](templates/ledger-entry.schema.json) | 标准分录行的固定模板 | ✅ v0.1 |
 | [templates/voucher.schema.json](templates/voucher.schema.json) | 记账凭证的固定模板（草案） | 🚧 draft |
 | voucher-extract | 凭证包 → 纯文本语料（PDF / OFD / XLSX / 图片 OCR） | 计划 |
@@ -66,6 +68,18 @@ AI 审计最难的从来不是让模型「会说话」，而是让每一句结�
 | eval-kit | 脱敏 gold set，量一量检出率 / 误报率 | 计划 |
 
 完整路线见 [docs/ROADMAP.md](docs/ROADMAP.md)，为什么这么定见 [docs/PRINCIPLES.md](docs/PRINCIPLES.md)。
+
+## 一条命令跑起来：audit-workbench
+
+把上面几个小工具缝成一个能用的成品——本地起一个工作台，上传账表，自动跑检查 + 闸门 + 出底稿。
+
+```bash
+# 在仓库根目录（先装 openpyxl：python3 -m pip install openpyxl）
+PYTHONPATH=tools/audit-workbench/src python3 -m audit_workbench
+```
+
+浏览器打开 **http://127.0.0.1:8765/**，上传「序时账 + mapping」（可再给「科目余额表 + mapping」）。
+有 high 问题会被拦住、不出底稿；通过才生成 `audit-workbook.xlsx`。详见 [tools/audit-workbench/](tools/audit-workbench/)。
 
 ## 现在能用的：ledger-standard
 

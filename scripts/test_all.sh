@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# 一条命令跑完 4 个工具的 unittest（本地 CI）。需要 python3 + openpyxl。
+# 一条命令跑完 5 个工具的 unittest（本地 CI）。需要 python3 + openpyxl。
 # 用法: ./scripts/test_all.sh        （可用 PYTHON=/path/to/python 覆盖解释器）
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PY="${PYTHON:-${PY:-python3}}"
-TOOLS=(evidence-lint ledger-standard balance-standard worksheet-builder)
+TOOLS=(evidence-lint ledger-standard balance-standard worksheet-builder audit-workbench)
 
 for tool in "${TOOLS[@]}"; do
   echo "== $tool"

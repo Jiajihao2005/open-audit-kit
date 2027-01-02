@@ -9,6 +9,7 @@
 - [x] `ledger-standard` v0.1：序时账 xlsx → 标准分录行 / 还原凭证 / 科目汇总表 / 问题清单
 - [x] `balance-standard` v0.1：科目余额表 → 标准余额行 / 试算平衡 / 与序时账汇总对账
 - [x] `worksheet-builder` v0.1：默认审计底稿 12 个部分，可 `--include` / `--exclude`
+- [x] `audit-workbench` v0.1：本地工作台，把上面几个缝成一条线 + 闸门 + 引文回查（最小成品）
 - [x] `templates/voucher.schema.json`、`templates/ledger-entry.schema.json`
 - [x] 合成样例（`tools/evidence-lint/examples/`、`tools/ledger-standard/examples/`）
 - [ ] GitHub Actions 跑通（token 缺 workflow scope，回头补）
@@ -17,8 +18,8 @@
 
 - [x] 稳定 ID：issue_key / entry_key 用 hash，重跑不变（已完成 2026-12-31）
 - [x] 第一次真实数据测试（8 科目 ~6 万行 + 10 万行分片）→ [FIRST-REAL-TEST.md](FIRST-REAL-TEST.md)
+- [x] `audit-workbench`：上传账表 → 检查 / 闸门 → 出底稿（本地工作台，替掉原 `audit-flow` CLI）
 - [ ] `adjustment-import` + 调整层：未审 baseline + 调整单，不重传整本账（见 ADJUSTMENTS.md）
-- [ ] `audit-flow`：一条命令跑完 + 红黄绿闸门 + `flow-status.json`
 - [ ] `mapping-suggest`：AI 看表头提 mapping；人确认 + 表头指纹缓存
 - [ ] `ai-review-notes`：每次独立调用，写审计说明草稿，带证据
 - [ ] `template-import`：上传别家底稿（AI 只提 mapping）

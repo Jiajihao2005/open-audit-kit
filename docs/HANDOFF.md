@@ -31,7 +31,8 @@
 | `tools/ledger-standard` v0.1 | ✅ 序时账 → 标准分录 / 还原凭证 / 科目汇总 / 问题清单；12 条 DQ + 2 条 GAP |
 | `tools/balance-standard` v0.1 | ✅ 科目余额表 → 标准余额 / 层级 / 试算平衡 / 与序时账汇总对账 |
 | `tools/worksheet-builder` v0.1 | ✅ → 12 部分默认底稿 xlsx，`--include` / `--exclude` |
-| 84 个 unittest | ✅（26 + 24 + 20 + 14） |
+| `tools/audit-workbench` v0.1 | ✅ 本地工作台：上传账表 → 检查 / 闸门 → 出底稿 + 引文回查（见下「缝起来」） |
+| 101 个 unittest | ✅（26 + 25 + 21 + 14 + 15） |
 | 第一次真实数据测试 | ✅ [FIRST-REAL-TEST.md](FIRST-REAL-TEST.md)：8 个科目约 6 万行 + 10 万行分片 |
 | 稳定 key | ✅ `entry_key` / `issue_key`（hash；重跑不变） |
 | 合成样例 | ✅ `tools/worksheet-builder/examples/`（含成品 xlsx）；**全部是合成数据，不是客户资料** |
@@ -39,12 +40,12 @@
 **没做的（不要以为有）**：
 
 - `adjustment-import` 调整层 / 版本层（[ADJUSTMENTS.md](ADJUSTMENTS.md)）
-- `audit-flow`：一条命令跑完 + 闸门 + `flow-status.json`（现在要跑三条命令）
 - `mapping-suggest`：AI 看表头提 mapping（现在 mapping 是手写的）
 - `ai-review-notes`：AI 写审计说明草稿（每次独立调用）
 - `template-import`：上传别家底稿（还没开始）
 - `voucher-extract` / `invoice-facts` / `finding-deliver` / `eval-kit`（早先的路线，还没动）
-- 界面、上传、权限、审计轨迹
+- `sample-select` / `sample-test` 抽凭（只有设计稿 [SAMPLING.md](SAMPLING.md)）
+- 权限、审计轨迹、上传到别的机器（工作台目前是单机本地、无鉴权）
 
 ## 下一步，按这个顺序
 
@@ -68,14 +69,18 @@
 - 要补的：读调整单（`adjustment-import`）、校验、按科目累加、填 05、状态、版本。
 - 验收：同一 baseline 多轮调整可重算、可撤（把一轮标 void 再算一遍），不用重新上传。
 
-### 3. `audit-flow` —— 一条命令、一道闸
+### 3. 缝起来：`audit-workbench` —— ✅ 已完成（2026-12-31）
 
-- 输入：公司 / 期间 / 两个 xlsx / 两个 mapping。
-- 顺序跑 `ledger-standard` → `balance-standard` → 闸门 → `worksheet-builder`。
-- 写 `flow-status.json`：state、每个 blocker 的 `rule / where / how to fix`。
-- 闸：🔴 阻断（high）不出底稿；🟡 必须人确认；🟢 通过。
-- **默认不让人跳过**；真要跳过，必须写理由、留痕（以后再做）。
-- 验收：clean 样例全绿出底稿；弄坏一行 → 闸门挡住并指出哪一行。
+- 没做回退前的 `audit-flow`（CLI），改做一个**本地工作台** `tools/audit-workbench`：
+  上传「序时账 + mapping」（可选「科目余额表 + mapping」）→ 顺序跑
+  `ledger-standard` → `balance-standard` → 闸门 → `worksheet-builder`，另加一个 `evidence-lint` 引文回查入口。
+- 闸门是真的：🔴 high → `state=blocked`、**不出底稿**（旧的底稿会先清掉）；🟡 中/低 → 出底稿但列「需确认」；
+  🟢 全绿 → `built` 出 `audit-workbook.xlsx`；只给序时账 → `missing_balance`。
+- 写 `flow-status.json`：state / counts / blockers / warnings / notices / next_actions / steps / 输入 sha256。
+- 后端只用标准库（`http.server`）+ `openpyxl`；前端一个无依赖 HTML（风格从简）。数据只在本机。
+- 每次运行一个目录（`workbench-runs/<id>/`）；输入文件按原文件名（清理后）存 `inputs/`。
+- 以后加新工具：在 `flow.py` 加一个 stage（结果自动进 steps / 下载产物）。
+- 验收（已通过）：clean 样例全绿出底稿；坏一行 → 拦住、指出规则；重跑清旧底稿；真实 multipart 上传中文文件名可用。
 
 ### 4. 抽凭：`sample-select`（见 [SAMPLING.md](SAMPLING.md)）
 
@@ -125,12 +130,13 @@ docs/RELATED-WORK.md      同类项目 & 学什么
 docs/TEMPLATE-FIRST.md    模板先行、AI 只在需要判断处
 docs/PRINCIPLES.md        6 条原则
 tools/<name>/             一个工具一个目录，带 README + tests + examples
+tools/audit-workbench/    本地工作台（缝起来的成品：编排 + 闸门 + 界面）
 templates/                标准分录行 / 记账凭证 schema（草案）
 ```
 
 ## 怎么跑测试
 
-最快：`bash scripts/test_all.sh`（自动跑下面四个）。需要 Python ≥ 3.9 + `openpyxl`（read xlsx）。
+最快：`bash scripts/test_all.sh`（自动跑下面五个）。需要 Python ≥ 3.9 + `openpyxl`（read xlsx）。
 CI（GitHub Actions）还缺：当前 token 没有 workflow scope。本机可以用 bundle 的 Python：
 
 ```bash
@@ -138,6 +144,7 @@ PYTHONPATH=tools/evidence-lint/src    python3 -m unittest discover -s tools/evid
 PYTHONPATH=tools/ledger-standard/src  python3 -m unittest discover -s tools/ledger-standard/tests
 PYTHONPATH=tools/balance-standard/src python3 -m unittest discover -s tools/balance-standard/tests
 PYTHONPATH=tools/worksheet-builder/src python3 -m unittest discover -s tools/worksheet-builder/tests
+PYTHONPATH=tools/audit-workbench/src  python3 -m unittest discover -s tools/audit-workbench/tests
 ```
 
 端到端样例（三命令）在 [FLOW.md](FLOW.md) 的「新人照着做」。

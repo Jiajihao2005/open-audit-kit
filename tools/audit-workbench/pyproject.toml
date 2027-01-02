@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "audit-workbench"
+version = "0.1.0"
+description = "Local audit workbench: upload a ledger + trial balance, get checked results and a default audit workbook."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Jiajihao2005" }]
+dependencies = ["openpyxl>=3.0"]
+
+[project.scripts]
+audit-workbench = "audit_workbench.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+audit_workbench = ["static/index.html"]

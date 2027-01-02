@@ -2,8 +2,8 @@
 
 > 写给第一次看到这个仓库的人。
 >
-> ⚠️ **现状提醒（2026-12-31）**：下面画的「闸门」是**设计，还没做**。
-> 现在 `worksheet-builder` 只渲染，不读 issues、不拦 high 问题。`audit-flow` 做出来之前，请先自己看 `issues.csv`。
+> ✅ **2026-12-31 更新**：闸门有了 —— `audit-workbench` 上传账表后自动跑完整条线，
+> high 问题会拦住、不生成底稿。（直接调 `worksheet-builder` 仍是只渲染、不检查。）
 
 ## 一句话
 
@@ -26,7 +26,7 @@
       │                                          │
       └────────────────┬─────────────────────────┘
                        ▼
-                  账表勾稽 + 闸门（设计，audit-flow 未做）
+                  账表勾稽 + 闸门（audit-workbench：high 拦住）
          🔴 有阻断问题 → 停，不能出底稿
          🟡 有需确认项 → 必须人确认并留痕
          🟢 全绿 → 可出底稿
@@ -71,8 +71,9 @@
 
 ## 三道闸
 
-> ⚠️ **这是设计，不是现状**：`audit-flow` 还没写；现在的 `worksheet-builder` 不检查 high 问题，
-> high 问题照样生成底稿。跑完 ledger / balance 后，请先看 `issues.csv`。
+> ✅ **已实现（audit-workbench v0.1）**：有 high → `state=blocked`，不出底稿；
+> 缺 balance → `missing_balance`；通过才进 `worksheet-builder`。
+> 注意：直接调 `worksheet-builder` 仍不检查 issues——闸门只在工作台里。
 
 - 🔴 **阻断（high）**：借贷不平、试算不平、余额表与序时账对不上、金额或日期读不了、
   科目编码为空、缺必填列 → **不能出底稿**。问题里写明哪个文件、哪一行、差多少。
@@ -85,7 +86,17 @@
 
 ## 新人照着做（当前版本）
 
-仓库里有一份完整的合成样例，照着跑就能看到整套东西：
+**最省事：直接用工作台。** 在仓库根目录：
+
+```bash
+python3 -m pip install openpyxl
+PYTHONPATH=tools/audit-workbench/src python3 -m audit_workbench
+```
+
+浏览器打开 http://127.0.0.1:8765/，上传样例账表（`tools/worksheet-builder/examples/` 里那 4 个文件）
+或直接点「用合成样例试跑」，就能看到检查、闸门和生成的底稿。
+
+**想一步步看每个工具**，照下面三条命令跑：
 
 ```bash
 python3 tools/worksheet-builder/examples/make_example.py
@@ -115,11 +126,11 @@ PYTHONPATH=tools/worksheet-builder/src python3 -m worksheet_builder \
 | `balance-standard`（科目余额表 → 试算平衡 / 对账） | ✅ v0.1 |
 | `worksheet-builder`（→ 12 部分默认底稿） | ✅ v0.1 |
 | `evidence-lint`（AI 写的引文回查原文） | ✅ v0.1 |
+| `audit-workbench`（本地工作台：上传账表 → 检查 / 闸门 → 出底稿） | ✅ v0.1 |
 | `mapping.json` | 🟡 先手写；`mapping-suggest` 未做 |
 | 调整分录接入（未审数 → 调整 → 审定数） | ❌ 未做 |
-| `audit-flow`（一条命令跑完整条线 + 闸门） | ❌ 未做（现在是三条命令） |
 | AI 写审计说明 / 结论草稿（每次独立调用） | ❌ 未做 |
-| 上传别家底稿 / 界面 | ❌ 未做 |
+| 上传别家底稿 / 鉴权 / 审计轨迹 | ❌ 未做 |
 
 ## 小词典
 

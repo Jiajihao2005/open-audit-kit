@@ -113,3 +113,17 @@ AI 只处理需要判断的一小块。细则见 [TEMPLATE-FIRST.md](TEMPLATE-FI
 - 真实数据第一次对上了现成的管理费用底稿（33 个末级科目逐项到分）；并靠末级汇总
   发现了 H08 明细表合计把 3 个非末级行也 SUM 进去的疑似多算。
 - 详情见 [FIRST-REAL-TEST.md](FIRST-REAL-TEST.md)。
+
+
+## D-16 缝起来的最小成品：做一个本地工作台 `audit-workbench`，不做回退前的 `audit-flow`
+
+- 之前那版 `audit-flow`（纯 CLI 编排）被回退（「先不缝了」）。这次重新缝，方向换成一个**本地工作台**：
+  一个标准库 HTTP 服务 + 一个无依赖 HTML 页面，上传账表就自动跑完
+  `ledger-standard` → `balance-standard` → 闸门 → `worksheet-builder`。
+- 只做**编排和界面**，不把计算挪进去；每个小工具仍是独立可用、可单测。
+- 闸门是真的（不让人偷偷绕过）：有 high → 不出底稿；旧的底稿在重跑时先清掉。
+- 顺带把 `evidence-lint` 的引文回查也接进同一个页面（它本来就是独立小工具）。
+- **前端样式一切从简**，先保证功能，风格以后再调。
+- **数据只在本机**：默认只监听 127.0.0.1；上传的账表按原文件名落到运行目录，不上传、不联网。
+- 以后加新工具（mapping-suggest / sample-select / adjustment-import / ai-review-notes）：
+  在 `flow.py` 里加一个 stage，界面自动显示；要新接口就在 `server.py` 加一条路由。

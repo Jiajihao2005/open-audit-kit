@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>审计工作台 · Open Audit Kit</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#fff; --ink:#1f2430; --muted:#6b7280; --line:#e5e7eb;
+    --accent:#1f4e79; --accent2:#2e7d32; --red:#b42318; --amber:#b54708; --blue:#175cd3;
+    --green:#027a48; --gray:#667085;
+    --high:#fde8e4; --medium:#fef0c7; --low:#e8f3ea; --info:#eef0f3;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+       background:var(--bg);color:var(--ink)}
+  .wrap{max-width:1080px;margin:0 auto;padding:20px 16px 60px}
+  header h1{font-size:20px;margin:0 0 4px}
+  header .sub{color:var(--muted);font-size:13px}
+  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-top:16px}
+  .card h2{font-size:15px;margin:0 0 12px}
+  h2 .hint{font-weight:normal;color:var(--muted);font-size:12px}
+  label{display:block;font-weight:600;margin:12px 0 4px}
+  label.opt{font-weight:normal}
+  input[type=text]{width:100%;max-width:340px;padding:7px 9px;border:1px solid var(--line);border-radius:6px}
+  input[type=file]{font-size:13px}
+  .help{color:var(--muted);font-size:12px;margin-top:2px}
+  button{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:9px 16px;font-size:14px;cursor:pointer}
+  button:hover{filter:brightness(1.06)}
+  button.ghost{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  .muted{color:var(--muted)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+  .banner{padding:10px 12px;border-radius:6px;margin-top:12px;border:1px solid var(--line)}
+  .banner.error{background:#fff0ee;border-color:#f3c8c2}
+  .banner.warn{background:#fff7e6;border-color:#f3dfa8}
+  .banner.ok{background:#ecf7ef;border-color:#c5e4ce}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+  th{background:#f6f7f9;font-weight:600;white-space:nowrap}
+  .chip{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px}
+  .chip.high{background:var(--high);color:var(--red)} .chip.medium{background:var(--medium);color:var(--amber)}
+  .chip.low{background:var(--low);color:var(--green)} .chip.info{background:var(--info);color:var(--gray)}
+  .sev.high{color:var(--red)} .sev.medium{color:var(--amber)} .sev.low{color:var(--green)} .sev.info{color:var(--gray)}
+  .state{font-weight:700}
+  .state.built{color:var(--green)} .state.blocked{color:var(--red)}
+  .state.missing_balance,.state.running{color:var(--amber)} .state.error{color:var(--red)}
+  .state.done{color:var(--green)} .state.interrupted{color:var(--gray)}
+  .steps{margin:10px 0 0;padding:0;list-style:none}
+  .steps li{padding:6px 8px;border-left:3px solid var(--line);margin:4px 0;background:#fafbfc}
+  .steps li.ok{border-color:var(--green)} .steps li.bad{border-color:var(--red)}
+  .btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .btnrow a{text-decoration:none}
+  .dl{display:inline-block;background:#fff;color:var(--accent);border:1px solid var(--accent);
+       border-radius:6px;padding:6px 12px;font-size:13px;cursor:pointer}
+  .dl:hover{background:#f0f5fa}
+  pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;overflow:auto;font-size:12px}
+  .tabs{display:flex;gap:8px;border-bottom:1px solid var(--line);margin-bottom:12px}
+  .tabs button{background:none;color:var(--muted);border:0;border-bottom:2px solid transparent;
+                border-radius:0;padding:8px 12px;font-size:14px}
+  .tabs button.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+  .detail{font-size:12px;color:#334;white-space:pre-wrap}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media(max-width:720px){.grid2{grid-template-columns:1fr}}
+  .runs td .title{font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>审计工作台 <span class="muted mono">Open Audit Kit · v0.1</span></h1>
+    <div class="sub">上传序时账和科目余额表 → 机器检查、算平、对账、过闸门 → 生成一套审计底稿。数据只在本机。</div>
+  </header>
+
+  <div id="health" class="card" style="display:none">
+    <h2>环境 <span class="hint">工具是否可用</span></h2>
+    <div id="health-body"></div>
+  </div>
+
+  <div class="tabs" style="margin-top:16px">
+    <button id="tab-flow" class="on" onclick="showTab('flow')">账表 → 底稿</button>
+    <button id="tab-lint" onclick="showTab('lint')">引文回查</button>
+    <button id="tab-runs" onclick="showTab('runs')">历史运行</button>
+  </div>
+
+  <div id="panel-flow">
+    <div class="card">
+      <h2>① 上传账表与映射单</h2>
+      <div class="grid2">
+        <div>
+          <label>序时账（.xlsx，必填）</label>
+          <input type="file" id="ledger" accept=".xlsx">
+          <div class="help">一行一条分录；借贷各一列；公司自己的表头用 mapping 翻译。</div>
+          <label>序时账 mapping（.json，必填）</label>
+          <input type="file" id="ledger_mapping" accept=".json">
+          <div class="help">列→字段的翻译表。现在要手写，AI 自动提 mapping 还没做。</div>
+        </div>
+        <div>
+          <label>科目余额表（.xlsx，可选）</label>
+          <input type="file" id="balance" accept=".xlsx">
+          <div class="help">给了一起做试算平衡 + 和序时账勾稽，才能出底稿。</div>
+          <label>科目余额表 mapping（.json，与上一起给）</label>
+          <input type="file" id="balance_mapping" accept=".json">
+          <label class="opt">公司名（可选，覆盖 mapping 里的 company）</label>
+          <input type="text" id="company" placeholder="留空则用 mapping.company">
+        </div>
+      </div>
+      <div class="btnrow">
+        <button id="btn-run" onclick="submitRun()">开始检查并生成底稿</button>
+        <button class="ghost" onclick="runExample()">用合成样例试跑</button>
+        <button class="ghost" onclick="downloadExample('ledger')">下载样例账表/映射</button>
+      </div>
+    </div>
+    <div id="flow-out"></div>
+  </div>
+
+  <div id="panel-lint" style="display:none">
+    <div class="card">
+      <h2>① 引文回查 <span class="hint">核对 AI 写的引文是否真在原文里</span></h2>
+      <div class="grid2">
+        <div>
+          <label>findings（.json，必填）</label>
+          <input type="file" id="lint_findings" accept=".json">
+          <div class="help">数组，或含 findings 数组的对象；每条有 evidence / evidence_quotes。</div>
+        </div>
+        <div>
+          <label>原文语料（.txt/.md/.csv/.tsv/.json，可多选）</label>
+          <input type="file" id="lint_corpus" multiple accept=".txt,.md,.csv,.tsv,.json">
+          <label class="opt">单段引文最少字数 min_len（默认 6）</label>
+          <input type="text" id="lint_min_len" value="6" style="width:120px">
+        </div>
+      </div>
+      <div class="btnrow">
+        <button onclick="submitLint()">开始回查</button>
+        <button class="ghost" onclick="lintExample()">用合成样例试跑</button>
+      </div>
+    </div>
+    <div id="lint-out"></div>
+  </div>
+
+  <div id="panel-runs" style="display:none">
+    <div class="card">
+      <h2>历史运行 <span class="hint">重启服务后记录仍在（目录里），但进行中的会被标成 interrupted</span></h2>
+      <div id="runs-body">加载中…</div>
+    </div>
+  </div>
+</div>
+
+<script>
+var POLL = null;
+var CURRENT_TAB = 'flow';
+
+function el(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+function showTab(name){
+  CURRENT_TAB = name;
+  ['flow','lint','runs'].forEach(function(t){
+    el('panel-'+t).style.display = (t === name) ? '' : 'none';
+    el('tab-'+t).className = (t === name) ? 'on' : '';
+  });
+  if (name === 'runs') loadRuns();
+}
+function api(path){
+  return fetch(path).then(function(r){ return r.json(); });
+}
+function banner(kind, text){
+  var d = document.createElement('div');
+  d.className = 'banner ' + kind;
+  d.textContent = text;
+  return d;
+}
+function sevLabel(s){ return {'high':'高','medium':'中','low':'低','info':'提示'}[s] || s || ''; }
+function stateLabel(s){ return {'built':'已生成','blocked':'被拦住','missing_balance':'缺余额表',
+  'error':'出错','running':'进行中','done':'完成','interrupted':'中断'}[s] || s; }
+
+function fmtBytes(n){
+  if (n == null) return '';
+  if (n < 1024) return n + ' B';
+  if (n < 1024*1024) return (n/1024).toFixed(1) + ' KB';
+  return (n/1024/1024).toFixed(1) + ' MB';
+}
+
+// ------------------------------------------------------------------ 环境
+function loadHealth(){
+  api('/api/health').then(function(h){
+    el('health').style.display = '';
+    var rows = ['<table><tr><th>组件</th><th>状态</th><th>版本 / 说明</th></tr>'];
+    var tools = h.tools || {};
+    Object.keys(tools).forEach(function(k){
+      var t = tools[k];
+      var ok = t.available ? '<span style="color:var(--green)">可用</span>'
+                           : '<span style="color:var(--red)">缺失</span>';
+      var note = t.available ? esc(t.version || '') : esc(t.error || '');
+      rows.push('<tr><td>'+esc(k)+'</td><td>'+ok+'</td><td class="mono">'+note+'</td></tr>');
+    });
+    rows.push('</table>');
+    if (!h.ok) {
+      rows.push('<div class="banner error">缺少依赖：在仓库目录里跑 <span class="mono">python3 -m pip install openpyxl</span> 后再试。</div>');
+    }
+    el('health-body').innerHTML = rows.join('');
+  }).catch(function(){});
+}
+
+// ------------------------------------------------------------------ flow
+function submitRun(){
+  var ledger = el('ledger').files[0];
+  var lm = el('ledger_mapping').files[0];
+  var balance = el('balance').files[0];
+  var bm = el('balance_mapping').files[0];
+  if (!ledger){ alert('请先选序时账 .xlsx'); return; }
+  if (!lm){ alert('请先选序时账的 mapping.json'); return; }
+  if (!!balance !== !!bm){ alert('科目余额表和它的 mapping 要一起给（要么都给，要么都不给）'); return; }
+
+  var fd = new FormData();
+  fd.append('ledger', ledger);
+  fd.append('ledger_mapping', lm);
+  if (balance){ fd.append('balance', balance); fd.append('balance_mapping', bm); }
+  var company = el('company').value.trim();
+  if (company) fd.append('company', company);
+
+  el('btn-run').disabled = true;
+  el('flow-out').innerHTML = '';
+  fetch('/api/runs', {method:'POST', body:fd}).then(function(r){ return r.json(); }).then(function(d){
+    el('btn-run').disabled = false;
+    if (d.error){ el('flow-out').appendChild(banner('error', d.error)); return; }
+    watch(d.run_id, 'flow-out');
+  }).catch(function(e){
+    el('btn-run').disabled = false;
+    el('flow-out').appendChild(banner('error', '请求失败：'+e));
+  });
+}
+
+function runExample(){
+  el('flow-out').innerHTML = banner('warn', '正在用仓库里的合成样例开一次流程…');
+  fetch('/api/runs/example', {method:'POST'}).then(function(r){ return r.json(); }).then(function(d){
+    if (d.error){ el('flow-out').appendChild(banner('error', d.error)); return; }
+    watch(d.run_id, 'flow-out');
+  });
+}
+
+function watch(runId, outId){
+  if (POLL) clearInterval(POLL);
+  POLL = setInterval(function(){ refresh(runId, outId); }, 900);
+  refresh(runId, outId);
+}
+
+function refresh(runId, outId){
+  api('/api/runs/'+encodeURIComponent(runId)).then(function(d){
+    if (!d || !d.run){ return; }
+    renderFlow(outId, d);
+    var state = d.run.state;
+    if (state !== 'running' && state !== '') { clearInterval(POLL); POLL = null; }
+  }).catch(function(){});
+}
+
+function issueTable(issues){
+  if (!issues || !issues.length) return '<div class="muted">无</div>';
+  var rows = ['<table><tr><th>来源</th><th>级别</th><th>规则</th><th>标题</th><th>位置</th><th>详情</th></tr>'];
+  issues.forEach(function(i){
+    rows.push('<tr><td class="mono">'+esc(i.source)+'</td><td><span class="chip '+esc(i.severity)+'">'+sevLabel(i.severity)+'</span></td>'+
+      '<td class="mono">'+esc(i.rule)+'</td><td>'+esc(i.title)+'</td><td class="mono">'+esc(i.where)+'</td>'+
+      '<td class="detail">'+esc(i.detail)+'</td></tr>');
+  });
+  rows.push('</table>');
+  return rows.join('');
+}
+
+function stepsList(steps){
+  if (!steps || !steps.length) return '';
+  var items = steps.map(function(s){
+    var cls = (s.exit !== undefined && s.exit !== 0) || s.blocked ? 'bad' : 'ok';
+    var name = s.name;
+    var extra = '';
+    if (s.exit !== undefined) extra += '（exit ' + s.exit + (s.duration_ms != null ? '，'+s.duration_ms+' ms' : '') + '）';
+    if (s.blocked) extra += ' · 拦住';
+    if (s.warning_count) extra += ' · 需确认 '+s.warning_count;
+    return '<li class="'+cls+'">'+esc(name)+' <span class="muted">'+extra+'</span></li>';
+  });
+  return '<ul class="steps">'+items.join('')+'</ul>';
+}
+
+function artifactLinks(artifacts){
+  if (!artifacts || !artifacts.length) return '';
+  return artifacts.map(function(a){
+    return '<a class="dl" href="/api/runs/'+encodeURIComponent(a.run_id)+'/files/'+encodeURIComponent(a.key)+'">'
+      + '⬇ '+esc(a.label) + (a.size != null ? ' <span class="muted">'+fmtBytes(a.size)+'</span>' : '') + '</a>';
+  }).join(' ');
+}
+
+function renderFlow(outId, d){
+  var meta = d.run, st = d.status;
+  var state = meta.state;
+  var html = ['<div class="card"><h2>② 结果 <span class="hint">运行 '+esc(meta.id)+'</span></h2>'];
+
+  if (state === 'running') {
+    html.push('<div class="banner warn">进行中… 正在跑 ledger-standard → balance-standard → 闸门 → worksheet-builder。</div>');
+  } else if (state === 'error') {
+    html.push('<div class="banner error">出错了：'+esc(meta.error || '')+'</div>');
+    html.push('<div class="muted">'+esc((meta.error||''))+'</div>');
+  } else if (state === 'interrupted') {
+    html.push('<div class="banner warn">这次运行被中断了（服务中途重启）。可重新上传再跑一次。</div>');
+  }
+
+  if (st) {
+    var stState = st.state || state;
+    html.push('<div class="row" style="margin-top:10px">');
+    html.push('<span>状态：<span class="state '+esc(stState)+'">'+stateLabel(stState)+'</span></span>');
+    if (st.counts) {
+      var c = st.counts;
+      html.push('<span>问题：<span class="sev high">高 '+c.high+'</span> · '+
+        '<span class="sev medium">中 '+c.medium+'</span> · '+
+        '<span class="sev low">低 '+c.low+'</span> · '+
+        '<span class="sev info">提示 '+c.info+'</span></span>');
+    }
+    html.push('</div>');
+
+    if (st.state === 'built') {
+      html.push('<div class="banner ok">已生成底稿：<span class="mono">audit-workbook.xlsx</span>。'
+        +'这代表「未发现机械不一致」，不是审计结论——仍需人工复核、签字。</div>');
+    } else if (st.state === 'blocked') {
+      html.push('<div class="banner error">闸门拦住：有 '+st.counts.high+' 条高等级问题，<b>没有生成底稿</b>。先修数据再重跑。</div>');
+    } else if (st.state === 'missing_balance') {
+      html.push('<div class="banner warn">只跑了序时账检查；要出底稿还得再给「科目余额表 + mapping」一起跑。</div>');
+    }
+
+    if (st.error) {
+      html.push('<div class="banner error">'+esc(st.error)+'</div>');
+    }
+
+    if (st.steps) html.push(stepsList(st.steps));
+
+    if (st.blockers && st.blockers.length) {
+      html.push('<h2>阻断项（high）</h2>'+issueTable(st.blockers));
+    }
+    if (st.warnings && st.warnings.length) {
+      html.push('<h2>需确认（中 / 低）</h2>'+issueTable(st.warnings));
+    }
+    if (st.notices && st.notices.length) {
+      html.push('<h2>提示（info）</h2>'+issueTable(st.notices));
+    }
+    if (st.next_actions && st.next_actions.length) {
+      html.push('<h2>下一步</h2><ul>'+st.next_actions.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul>');
+    }
+    if (st.artifacts && st.artifacts.length) {
+      var arts = st.artifacts.map(function(a){ a.run_id = meta.id; return a; });
+      html.push('<h2>下载产物</h2><div class="btnrow">'+artifactLinks(arts)+'</div>');
+    }
+    if (st.inputs) {
+      html.push('<h2>输入</h2><div class="muted mono">'+esc(JSON.stringify(st.inputs))+'</div>');
+    }
+  }
+
+  html.push('</div>');
+  el(outId).innerHTML = html.join('');
+}
+
+// ------------------------------------------------------------------ lint
+function submitLint(){
+  var f = el('lint_findings').files[0];
+  var corpus = el('lint_corpus').files;
+  if (!f){ alert('请先选 findings.json'); return; }
+  if (!corpus.length){ alert('请至少传一个原文语料文件'); return; }
+  var fd = new FormData();
+  fd.append('findings', f);
+  for (var i=0;i<corpus.length;i++) fd.append('corpus', corpus[i]);
+  var ml = el('lint_min_len').value.trim();
+  if (ml) fd.append('min_len', ml);
+  el('lint-out').innerHTML = '';
+  fetch('/api/lint', {method:'POST', body:fd}).then(function(r){ return r.json(); }).then(function(d){
+    if (d.error){ el('lint-out').appendChild(banner('error', d.error)); return; }
+    renderLint(d.result, d.run);
+  }).catch(function(e){ el('lint-out').appendChild(banner('error', '请求失败：'+e)); });
+}
+
+function lintExample(){
+  el('lint-out').innerHTML = banner('warn', '正在用 evidence-lint 的合成样例回查…');
+  fetch('/api/lint/example', {method:'POST'}).then(function(r){ return r.json(); }).then(function(d){
+    if (d.error){ el('lint-out').appendChild(banner('error', d.error)); return; }
+    renderLint(d.result, d.run);
+  });
+}
+
+function renderLint(result, meta){
+  var html = ['<div class="card"><h2>回查结果 <span class="hint">'+esc(meta && meta.id || '')+'</span></h2>'];
+  if (!result) { html.push('<div class="banner error">没有结果</div>'); el('lint-out').innerHTML = html.join('')+'</div>'; return; }
+  var cls = result.ok ? 'ok' : 'error';
+  html.push('<div class="banner '+cls+'">共 '+result.findings+' 条 · 通过 '+result.passed+' · 失败 '+result.failed+
+    (result.ok ? '（全部引文都能在原文找到）' : '（有引文在原文里找不到）')+'</div>');
+  if (result.results && result.results.length) {
+    var rows = ['<table><tr><th>#</th><th>凭证</th><th>标题</th><th>结果</th><th>问题</th></tr>'];
+    result.results.forEach(function(r){
+      var ok = r.ok;
+      rows.push('<tr><td>'+esc(r.index+1)+'</td><td class="mono">'+esc(r.voucher||'')+'</td><td>'+esc(r.title||'')+'</td>'+
+        '<td>'+(ok ? '<span style="color:var(--green)">通过</span>'
+                    : '<span style="color:var(--red)">失败</span>')+'</td>'+
+        '<td class="detail">'+esc((r.problems||[]).join('\n'))+'</td></tr>');
+    });
+    rows.push('</table>');
+    html.push(rows.join(''));
+  }
+  html.push('<div class="muted">提示：找不到引文 ≠ 一定有错；先回原文核实，不要改字去凑。</div>');
+  html.push('</div>');
+  el('lint-out').innerHTML = html.join('');
+}
+
+// ------------------------------------------------------------------ runs
+function loadRuns(){
+  api('/api/runs').then(function(d){
+    var runs = d.runs || [];
+    if (!runs.length){ el('runs-body').innerHTML = '<div class="muted">还没有运行记录。</div>'; return; }
+    var rows = ['<table><tr><th>时间</th><th>类型</th><th>状态</th><th>输入</th><th></th></tr>'];
+    runs.forEach(function(r){
+      var state = r.state || '';
+      var inputs = (r.inputs && Object.keys(r.inputs).length)
+        ? Object.keys(r.inputs).map(function(k){ return esc(k)+':'+esc((r.inputs[k].file||r.inputs[k])); }).join(' · ')
+        : (r.example ? '合成样例' : '');
+      var counts = r.counts ? ('高 '+r.counts.high+' / 中 '+r.counts.medium+' / 低 '+r.counts.low) : '';
+      rows.push('<tr><td class="mono">'+esc(r.created_at)+'</td><td>'+esc(r.kind==='lint'?'引文回查':'账表→底稿')+'</td>'+
+        '<td><span class="state '+esc(state)+'">'+stateLabel(state)+'</span> '+esc(counts)+'</td>'+
+        '<td class="muted">'+inputs+'</td>'+
+        '<td><a href="#" onclick="openRun(\''+esc(r.id)+'\')">查看</a></td></tr>');
+    });
+    rows.push('</table>');
+    el('runs-body').innerHTML = rows.join('');
+  }).catch(function(e){ el('runs-body').innerHTML = '加载失败：'+esc(e); });
+}
+
+function openRun(runId){
+  api('/api/runs/'+encodeURIComponent(runId)).then(function(d){
+    if (!d || !d.run){ return; }
+    if (d.run.kind === 'lint') {
+      showTab('lint');
+      renderLint(d.result, d.run);
+    } else {
+      showTab('flow');
+      renderFlow('flow-out', d);
+    }
+  });
+}
+
+// ------------------------------------------------------------------ 样例下载
+function downloadExample(kind){
+  var base = '/api/';
+  // 简单起见：样例下载走一个固定接口
+  if (kind === 'ledger') {
+    alert('样例账表/映射在仓库里：tools/worksheet-builder/examples/（ledger-2026-07.xlsx、ledger-mapping.json、balance-2026-07.xlsx、balance-mapping.json）。也可以直接点「用合成样例试跑」。');
+  }
+}
+
+loadHealth();
+</script>
+</body>
+</html>
