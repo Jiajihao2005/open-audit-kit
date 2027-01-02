@@ -54,6 +54,17 @@ _WHAT_CHANGED = ("合并", "调整", "撤销", "手动")
 # 需要反序列化的 JSON 列（存 TEXT，读回 dict / list）
 _JSON_COLUMNS = ("aux", "extras", "source_batches")
 
+# 批次 merge_status 状态机（A3 防呆：received → previewing → merged/blocked/duplicate；reverted 保留）
+_MERGE_STATUSES = ("received", "previewing", "blocked", "duplicate", "merged", "reverted")
+
+# update_batch 允许更新的批次字段（白名单，防呆：不许悄悄改 batch_id / project_id / file_sha256）
+_BATCH_UPDATE_FIELDS = (
+    "detected_company", "detected_tax_id", "period_start", "period_end",
+    "row_count", "batch_type", "merge_status", "merged_at", "reverted_at",
+    "reverted_by", "note", "scope", "tool", "tool_version",
+    "uploaded_by", "file_size",
+)
+
 
 class StoreError(Exception):
     """store 的使用或数据错误。"""
@@ -189,8 +200,8 @@ class Store:
     ) -> str:
         """导入一个来源批次的标准分录行，冻结。返回 batch_id。"""
         entry_list = list(entries)
-        batch_id = self._make_batch_id(client, period, source_file, source_sha256)
         imported_at = _now()
+        batch_id = self._make_batch_id(source_file, source_sha256, imported_at)
         normalized = [self._normalize_entry(e, imported_at, project_id) for e in entry_list]
         batch_type = _batch_type_of(kind)
 
@@ -278,15 +289,172 @@ class Store:
         )
 
     @staticmethod
-    def _make_batch_id(
-        client: str, period: str, source_file: str, source_sha256: str
-    ) -> str:
+    def _make_batch_id(file_name: str, file_sha256: str, uploaded_at: str) -> str:
+        """批次 id 只锚定「文件身份 + 时间」，不依赖识别结果（client/period）。"""
         h = hashlib.sha1(
             "|".join(
-                [client, period, source_file, source_sha256, _now(), secrets.token_hex(2)]
+                [file_sha256, file_name, uploaded_at, secrets.token_hex(2)]
             ).encode("utf-8")
         ).hexdigest()[:12]
         return "sb_" + h
+
+    # ---- 批次（A3 上传入口：创建 / 补写识别结果 / 查重）----
+
+    def create_batch(
+        self,
+        *,
+        file_name: str,
+        file_sha256: str,
+        file_size: Optional[int] = None,
+        batch_type: str = "序时账",
+        project_id: str = DEFAULT_PROJECT_ID,
+        uploaded_by: str = "local",
+        note: str = "",
+        scope: str = "",
+        tool: str = "",
+        tool_version: str = "",
+    ) -> str:
+        """创建一个上传批次（不含 entries），merge_status=received。返回 batch_id。"""
+        uploaded_at = _now()
+        batch_id = self._make_batch_id(file_name, file_sha256, uploaded_at)
+        batch_type = _batch_type_of(batch_type)
+        with self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO batches
+                    (batch_id, project_id, file_name, file_sha256, file_size,
+                     uploaded_by, uploaded_at, batch_type, merge_status,
+                     note, scope, tool, tool_version)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    batch_id,
+                    project_id,
+                    file_name,
+                    file_sha256,
+                    int(file_size) if file_size is not None else None,
+                    uploaded_by,
+                    uploaded_at,
+                    batch_type,
+                    "received",
+                    note,
+                    scope,
+                    tool,
+                    tool_version,
+                ),
+            )
+            self._log_operation(
+                action="create_batch",
+                target_table="batches",
+                target_key=batch_id,
+                before_value=None,
+                after_value={"merge_status": "received"},
+                reason="",
+            )
+        return batch_id
+
+    def update_batch(self, batch_id: str, **fields: Any) -> None:
+        """更新批次的一批字段（白名单 _BATCH_UPDATE_FIELDS）；merge_status 变化时留 operation_log。"""
+        bad = [k for k in fields if k not in _BATCH_UPDATE_FIELDS]
+        if bad:
+            raise StoreError("不能更新这些批次字段：%s" % "、".join(sorted(bad)))
+        if not fields:
+            return
+        if "merge_status" in fields and fields["merge_status"] not in _MERGE_STATUSES:
+            raise StoreError(
+                "merge_status 只能是 %s（现在是 %r）"
+                % ("/".join(_MERGE_STATUSES), fields["merge_status"])
+            )
+        row = self._conn.execute(
+            "SELECT merge_status FROM batches WHERE batch_id = ?", (batch_id,)
+        ).fetchone()
+        if row is None:
+            raise StoreError("batch 不存在：%s" % batch_id)
+        before_status = row["merge_status"]
+        after_status = fields.get("merge_status", before_status)
+        assignments = ", ".join("%s = ?" % k for k in fields)
+        values = list(fields.values()) + [batch_id]
+        with self._conn:
+            self._conn.execute(
+                "UPDATE batches SET %s WHERE batch_id = ?" % assignments, values
+            )
+            if before_status != after_status:
+                self._log_operation(
+                    action="update_batch",
+                    target_table="batches",
+                    target_key=batch_id,
+                    before_value={"merge_status": before_status},
+                    after_value={"merge_status": after_status},
+                    reason="",
+                )
+
+    def find_duplicate_by_sha256(self, file_sha256: str) -> Optional[str]:
+        """查重：返回与 file_sha256 相同的已有 batch_id；没有返回 None。"""
+        row = self._conn.execute(
+            "SELECT batch_id FROM batches WHERE file_sha256 = ? ORDER BY uploaded_at LIMIT 1",
+            (file_sha256,),
+        ).fetchone()
+        return row["batch_id"] if row else None
+
+    def get_batch(self, batch_id: str) -> Optional[Dict[str, Any]]:
+        """读一个批次的完整行；没有返回 None。"""
+        row = self._conn.execute(
+            "SELECT * FROM batches WHERE batch_id = ?", (batch_id,)
+        ).fetchone()
+        return self._row_to_dict(row) if row else None
+
+    # ---- 项目（A3 绑定校验读 projects）----
+
+    def get_project(self, project_id: str = DEFAULT_PROJECT_ID) -> Optional[Dict[str, Any]]:
+        """读一个项目行；没有返回 None。"""
+        row = self._conn.execute(
+            "SELECT * FROM projects WHERE project_id = ?", (project_id,)
+        ).fetchone()
+        return self._row_to_dict(row) if row else None
+
+    def current_project(self) -> Optional[Dict[str, Any]]:
+        """单机版：返回默认项目（project_id=DEFAULT_PROJECT_ID）。"""
+        return self.get_project(DEFAULT_PROJECT_ID)
+
+    def ensure_project(
+        self,
+        *,
+        project_name: str = "默认项目",
+        company: str = "",
+        company_code: str = "",
+        period_start: str = "",
+        period_end: str = "",
+        project_id: str = DEFAULT_PROJECT_ID,
+    ) -> None:
+        """确保默认项目存在：不存在则建；存在则按 company/company_code/期间覆盖（单机版一个项目）。"""
+        with self._conn:
+            row = self._conn.execute(
+                "SELECT project_id FROM projects WHERE project_id = ?", (project_id,)
+            ).fetchone()
+            if row is None:
+                self._conn.execute(
+                    """
+                    INSERT INTO projects
+                        (project_id, project_name, company, company_code, industry,
+                         accounting_standard, period_start, period_end, report_type,
+                         priority, status, created_by, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        project_id, project_name, company, company_code, None,
+                        None, period_start, period_end, None, None, "active",
+                        "local", _now(),
+                    ),
+                )
+            else:
+                self._conn.execute(
+                    """
+                    UPDATE projects
+                    SET company = ?, company_code = ?, period_start = ?, period_end = ?
+                    WHERE project_id = ?
+                    """,
+                    (company, company_code, period_start, period_end, project_id),
+                )
 
     # ---- 版本 ----
 
