@@ -23,7 +23,7 @@
 - [x] **1. `mapping-suggest`**（**已完成 2027-01-02**）—— AI 看表头画像（不给全表、不碰金额）提 mapping；
   代码校验 + 人确认 + 表头指纹缓存；认不准的写 `uncertain`；提的 mapping 必须过 `validate_mapping`
 - [ ] **2. `template-import`** —— 上传自定义底稿 → AI 认版式 → 人确认 → 代码填数（数字不交给 AI）
-- [ ] **3. `store`（SQLite）+ 版本** —— `source_batch` / `version` / `current_version`；
+- [ ] **3. `store`（SQLite）+ 版本**（进行中，v0.1 骨架已落地，见 [STORE.md](STORE.md)）—— `source_batch` / `version` / `current_version`；
   数据浏览器 + 只读 SQL 控制台；调整是「层」不是覆盖；回滚 = 移动指针 + 留痕
 - [ ] **4. `sample-select` / `sample-test`** —— 抽凭（见 [SAMPLING.md](SAMPLING.md)）
 - [ ] **5. `adjustment-import`** —— 调整层（见 [ADJUSTMENTS.md](ADJUSTMENTS.md)）

@@ -56,7 +56,7 @@
 
 1. `mapping-suggest`（**已完成 2027-01-02**：AI 看表头提 mapping + 代码校验 + 人确认 + 表头指纹缓存；工作台已接）
 2. `template-import`（现在做）
-3. `store` SQLite + 版本 + 数据浏览器 + 只读 SQL
+3. `store` SQLite + 版本 + 数据浏览器 + 只读 SQL（进行中，v0.1 骨架已落地，见 [STORE.md](STORE.md)）
 4. `sample-select` / `sample-test`
 5. `adjustment-import`
 6. `ai-review-notes`

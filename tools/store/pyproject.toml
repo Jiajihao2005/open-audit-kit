@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shenji-store"
+version = "0.1.0"
+description = "Local SQLite store for audit ledger data: source batches, versioned, rollback-able, zero-dependency."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Jiajihao2005" }]
+dependencies = []
+
+[project.scripts]
+shenji-store = "shenji_store.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
