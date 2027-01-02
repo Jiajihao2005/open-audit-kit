@@ -742,14 +742,35 @@ class Store:
         return row["version_id"] if row else None
 
     def create_version(
-        self, batch_id: str, *, what_changed: str = "合并", note: str = ""
+        self,
+        batch_id: str,
+        *,
+        what_changed: str = "合并",
+        note: str = "",
+        source_batches: Optional[Sequence[str]] = None,
     ) -> str:
-        """在当前指针之上新建一个版本，并把指针指过去。返回 version_id。"""
+        """在当前指针之上新建一个快照版本，并把指针指过去。返回 version_id。
+
+        D-02 整包替换：source_batches 缺省为 [batch_id]；传入时表示该快照包含的
+        批次集合（一次整包上传的多个 batch）。parent 链只用于回滚历史，不用于取数
+        （取数看 source_batches，见 _batches_for_version）。
+        """
         row = self._conn.execute(
             "SELECT batch_id, project_id FROM batches WHERE batch_id = ?", (batch_id,)
         ).fetchone()
         if row is None:
             raise StoreError("batch 不存在：%s" % batch_id)
+
+        if source_batches is None:
+            batches = [str(batch_id)]
+        else:
+            batches = [str(b) for b in source_batches]
+            if not batches:
+                raise StoreError("source_batches 不能为空")
+            if str(batch_id) not in batches:
+                raise StoreError(
+                    "batch_id 必须包含在 source_batches 中：%s" % batch_id
+                )
 
         with self._conn:
             seq = self._conn.execute(
@@ -772,7 +793,7 @@ class Store:
                     row["project_id"],
                     version_id,
                     _what_changed_of(what_changed),
-                    json.dumps([batch_id], ensure_ascii=False),
+                    json.dumps(batches, ensure_ascii=False),
                     _now(),
                     note,
                 ),
@@ -845,21 +866,27 @@ class Store:
         )
 
     def _batches_for_version(self, version_id: str) -> List[str]:
-        """沿 parent 链收集 batch_id（baseline 一个；adjustment 版本会多个，框架先立好）。"""
-        batches: List[str] = []
-        cur: Optional[str] = version_id
-        seen: set = set()
-        while cur and cur not in seen:
-            seen.add(cur)
-            row = self._conn.execute(
-                "SELECT batch_id, parent_version_id FROM versions WHERE version_id = ?",
-                (cur,),
-            ).fetchone()
-            if row is None:
-                break
-            batches.append(row["batch_id"])
-            cur = row["parent_version_id"]
-        return batches
+        """返回该版本自己的 batch 快照（source_batches JSON；空则退回 [batch_id]）。
+
+        D-02 整包替换：不再沿 parent 链累加祖先 batch；parent 链只用于回滚历史。
+        当前版本 = 最新一次上传的完整快照，重传后只看到最新包、看不到旧包。
+        """
+        row = self._conn.execute(
+            "SELECT batch_id, source_batches FROM versions WHERE version_id = ?",
+            (version_id,),
+        ).fetchone()
+        if row is None:
+            return []
+        raw = row["source_batches"]
+        if raw:
+            try:
+                parsed = json.loads(raw)
+                if isinstance(parsed, list) and parsed:
+                    return [str(b) for b in parsed]
+            except (ValueError, TypeError):
+                pass
+        bid = row["batch_id"]
+        return [bid] if bid else []
 
     # ---- 读取 ----
 
@@ -1046,6 +1073,31 @@ class Store:
                 after_value={"status": status, "evidence_check": evidence_check},
                 reason=evidence_check or "",
             )
+
+    def resolve_issue_by_rule(
+        self, rule_code: str, *, source: str, handler: str = "auto"
+    ) -> int:
+        """把某 source 下指定 rule_code 的所有非 resolved 问题置 resolved。返回更新行数。
+
+        用于「缺口补齐后清掉陈旧 info 级提示」：例如余额表已导入、账表可勾稽时，
+        ledger-standard 的 GAP-002「未与科目余额表勾稽」不再成立，置 resolved 而非删除
+        （事实表只追加，只改状态、不改事实）。
+        """
+        with self._conn:
+            rows = self._conn.execute(
+                "SELECT id, status FROM issues WHERE source = ? AND rule_code = ?",
+                (source, rule_code),
+            ).fetchall()
+            now = _now()
+            changed = 0
+            for row in rows:
+                if row["status"] != "resolved":
+                    self._conn.execute(
+                        "UPDATE issues SET status = 'resolved', handler = ?, handled_at = ? WHERE id = ?",
+                        (handler, now, row["id"]),
+                    )
+                    changed += 1
+            return changed
 
     def set_gate_status(self, status: str, *, summary: Optional[Dict[str, Any]] = None) -> None:
         """持久化闸门状态（存 meta['gate_status'] JSON）。"""

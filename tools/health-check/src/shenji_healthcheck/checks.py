@@ -445,13 +445,14 @@ def hc06_coverage(
         if missing_balance:
             parts.append("缺余额表：%s" % "、".join(missing_balance))
         evidence = "；".join(parts)
+        detail = "审计期间 %s~%s 覆盖不完整：%s" % (period_start, period_end, evidence)
         issues.append(
             _issue(
                 "HC-06",
                 "medium",
                 "data_quality",
                 "覆盖完整性缺失",
-                evidence,
+                detail,
                 company=company,
                 period=period_start,
                 voucher="",

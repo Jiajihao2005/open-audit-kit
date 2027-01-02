@@ -151,6 +151,32 @@ class StoreTest(unittest.TestCase):
         self.assertEqual(len(self.s.list_versions()), 2)
         self.assertEqual(len(self.s.query("SELECT * FROM entries")), 2)
 
+    def test_reupload_replaces_not_accumulates(self):
+        # D-02 整包替换：重传建新版本，当前视图只看最新包，不沿 parent 链累加旧包
+        bid0 = self._import(key="ek_000000000001")
+        v0 = self.s.create_version(bid0)
+        self.assertEqual(len(self.s.entries_at_current()), 1)
+        bid1 = self._import(key="ek_000000000002")
+        v1 = self.s.create_version(bid1)
+        self.assertNotEqual(v0, v1)
+        # 当前只看最新包的 1 条，不是累加的 2 条
+        self.assertEqual(len(self.s.entries_at_current()), 1)
+        self.assertEqual(self.s.entries_at_current()[0]["entry_key"], "ek_000000000002")
+        # 历史仍在，回滚可看到旧包
+        self.s.rollback_to(v0)
+        self.assertEqual(self.s.entries_at_current()[0]["entry_key"], "ek_000000000001")
+        # 事实表只追加：两条都还在
+        self.assertEqual(len(self.s.query("SELECT * FROM entries")), 2)
+
+    def test_package_version_combines_multiple_batches(self):
+        # 整包 = 多 batch 一个 version，source_batches 快照取数
+        bid0 = self._import(key="ek_000000000001")
+        bid1 = self._import(period="2026-08", key="ek_000000000002")
+        v = self.s.create_version(bid0, source_batches=[bid0, bid1])
+        self.assertEqual(len(self.s.entries_at_current()), 2)
+        row = self.s.query("SELECT source_batches FROM versions WHERE version_id = ?", (v,))[0]
+        self.assertEqual(row["source_batches"], [bid0, bid1])
+
     def test_operation_log_on_rollback(self):
         bid0 = self._import()
         v0 = self.s.create_version(bid0)
