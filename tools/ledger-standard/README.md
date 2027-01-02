@@ -25,8 +25,8 @@ PYTHONPATH=src python3 -m ledger_standard examples/ledger-2026-07.xlsx \
 
 ### 1. 序时账 `.xlsx`
 
-一张 sheet，一行一条分录，借方、贷方各一列。目前**不**自动猜列——
-映射单必须给（手写；以后由 AI 提，人确认）。
+一张 sheet，一行一条分录，借方、贷方各一列。本工具**不**猜列——
+映射单必须给：手写，或者用 [`mapping-suggest`](../mapping-suggest/) 让 AI 看表头提一版，人核对确认后再用。
 
 ### 2. 映射单 `mapping.json`
 
@@ -48,6 +48,11 @@ PYTHONPATH=src python3 -m ledger_standard examples/ledger-2026-07.xlsx \
 | `columns.company_column` | 可选：**每行一个公司**（如 `单位` 列）。给了它，就逐行取这个值当 `company`，`company` 字段只是兜底 |
 | `scope` | 可选：`full_ledger`（默认）或 `account_detail`（见下） |
 | `skip_rows_if_contains` | 整行任意单元格含这些词的，跳过。**跳过的行会记进 `excluded_rows.csv`，不是无声丢。** |
+
+**兜底层 `extras`**：既不是上面任何字段、也不在 `aux` 里的列，**不会丢**——
+原值按列收进每条分录的 `extras`（JSON 对象）。key 用该列的表头文字（往上找最近的非空表头；
+重名加 `[列字母]`；没表头用列字母）；空值不写。`extras` 只是原值存档：不进任何规则、不算数，
+以后确认有用再升成 `aux` 或标准字段。
 
 ### `scope: account_detail` —— 按科目筛出来的明细
 
@@ -81,9 +86,13 @@ PYTHONPATH=src python3 -m ledger_standard examples/ledger-2026-07.xlsx \
 
 ```
 entry_id, entry_key, company, period, date, voucher, line, summary,
-account_code, account_name, debit, credit, aux,
+account_code, account_name, debit, credit, aux, extras,
 src_file, src_sheet, src_row
 ```
+
+`aux` 是映射单里明确点名的辅助核算（`{"往来单位": "示例客户"}`）；
+`extras` 是兜底层——没映射到的列的原值（JSON 对象字符串），不丢、不硬解释。
+两者都为空时写空串。`vouchers.json` 里每条分录也带着 `aux` / `extras`。
 
 `line` 是同一张凭证里按原始行序的重排号（从 1 开始）。
 `src_row` 是它在 Excel 里的行号——任何一条都能回原表。
@@ -143,7 +152,7 @@ src_file, src_sheet, src_row
 
 - 只支持 `.xlsx`、一个 sheet、一个公司（`company` 来自映射单）。
 - 只支持**借方列 + 贷方列**这种布局；「方向 + 金额」两列的还没做。
-- 不自动猜列，AI 映射还没接（下一步：`mapping-suggest`）。
+- 不猜列：映射单可手写，也可用 `mapping-suggest` 让 AI 看表头提一版（代码校验 + 人确认后才用）。
 - 只做内部一致性校验：借贷平、断号、日期……**不等于总体完整**；
   没有科目余额表、总账、报表的勾稽。
 - 本工具不替代审计判断。

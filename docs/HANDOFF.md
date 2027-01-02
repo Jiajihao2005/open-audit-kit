@@ -31,8 +31,10 @@
 | `tools/ledger-standard` v0.1 | ✅ 序时账 → 标准分录 / 还原凭证 / 科目汇总 / 问题清单；12 条 DQ + 2 条 GAP |
 | `tools/balance-standard` v0.1 | ✅ 科目余额表 → 标准余额 / 层级 / 试算平衡 / 与序时账汇总对账 |
 | `tools/worksheet-builder` v0.1 | ✅ 默认底稿 xlsx：按报表项目分科目（E/F/G/H），每个一级科目三件套（程序表 / 审定表 / 明细表）+ 全局 10 部分；`--include` / `--exclude`；可选 `--balance-prior-out` 上期对比 |
-| `tools/audit-workbench` v0.1 | ✅ 本地工作台：上传账表 → 检查 / 闸门 → 出底稿 + 引文回查（见下「缝起来」） |
-| 105 个 unittest | ✅（26 + 25 + 21 + 18 + 15） |
+| `tools/mapping-suggest` v0.1 | ✅ AI 看表头提 mapping（ledger / balance），代码校验、最多重试 1 次；表头指纹缓存（人确认过 → 0 次 AI）；环境变量配模型（OpenAI 兼容 / Anthropic） |
+| `tools/audit-workbench` v0.1 | ✅ 本地工作台：上传账表 → 检查 / 闸门 → 出底稿 + 引文回查 + AI 识别格式提 mapping（见下「缝起来」） |
+| 兜底层 `extras` | ✅ `ledger-standard` / `balance-standard` 未映射列原样收进 `extras`（不丢、不硬解释） |
+| 171 个 unittest | ✅（26 + 29 + 23 + 18 + 51 + 24） |
 | 第一次真实数据测试 | ✅ [FIRST-REAL-TEST.md](FIRST-REAL-TEST.md)：8 个科目约 6 万行 + 10 万行分片 |
 | 稳定 key | ✅ `entry_key` / `issue_key`（hash；重跑不变） |
 | 合成样例 | ✅ `tools/worksheet-builder/examples/`（含成品 xlsx）；**全部是合成数据，不是客户资料** |
@@ -40,7 +42,6 @@
 **没做的（不要以为有）**：
 
 - `adjustment-import` 调整层 / 版本层（[ADJUSTMENTS.md](ADJUSTMENTS.md)）
-- `mapping-suggest`：AI 看表头提 mapping（现在 mapping 是手写的）
 - `ai-review-notes`：AI 写审计说明草稿（每次独立调用）
 - `template-import`：上传别家底稿（还没开始）
 - `voucher-extract` / `invoice-facts` / `finding-deliver` / `eval-kit`（早先的路线，还没动）
@@ -111,13 +112,14 @@
 - AI 语义风险层：每个科目一个独立任务，只出候选 + 理由。
 - 不做统计推断（MUS / 样本量）等重要性参数定了以后再说。
 
-### 5. `mapping-suggest`（AI）
+### 5. `mapping-suggest`（AI）— ✅ 已完成（2027-01-02）
 
-- 输入：表头 + 几行样例 + 列的统计（不给全表）。
-- 输出：固定 schema 的 mapping JSON + 不确定的地方。
-- **人确认**后才用；按「表头指纹」存下来，下次同格式 0 次 AI。
-- 一个任务 = 一个纯函数；不要和前一个任务共享聊天上下文。
-- 验收：AI 提的 mapping 必须通过现有 `validate_mapping`；还要有「我不确定」的出口。
+- 输入：表头画像（sheet 名、前 12 行、每列统计与前 5 个样例；不给全表）。
+- 输出：mapping JSON + `uncertain` + `notes`，过对应工具的 `validate_mapping`（不过最多重试 1 次，把错误反馈回 AI）。
+- **人确认**后才用：CLI `--remember` 或工作台提交成功后，按表头指纹存进缓存；同格式下次 0 次 AI。
+- 每次调用独立：只带这张表的画像，记 `model` / `protocol` / `prompt_version` / `input_hash` / `calls`。
+- 模型走环境变量 `OAK_AI_*`（默认 OpenAI 兼容；`OAK_AI_PROTOCOL=anthropic` 走 Messages API）；未配时工作台仍可手写 mapping。
+- 同时补上兜底层：`ledger-standard` / `balance-standard` 未映射列原样收进 `extras`（不丢、不硬解释）。
 
 ### 6. `ai-review-notes` / `template-import` / 其他
 
@@ -158,7 +160,7 @@ templates/                标准分录行 / 记账凭证 schema（草案）
 
 ## 怎么跑测试
 
-最快：`bash scripts/test_all.sh`（自动跑下面五个）。需要 Python ≥ 3.9 + `openpyxl`（read xlsx）。
+最快：`bash scripts/test_all.sh`（自动跑下面六个）。需要 Python ≥ 3.9 + `openpyxl`（read xlsx）。
 CI（GitHub Actions）还缺：当前 token 没有 workflow scope。本机可以用 bundle 的 Python：
 
 ```bash
@@ -166,6 +168,7 @@ PYTHONPATH=tools/evidence-lint/src    python3 -m unittest discover -s tools/evid
 PYTHONPATH=tools/ledger-standard/src  python3 -m unittest discover -s tools/ledger-standard/tests
 PYTHONPATH=tools/balance-standard/src python3 -m unittest discover -s tools/balance-standard/tests
 PYTHONPATH=tools/worksheet-builder/src python3 -m unittest discover -s tools/worksheet-builder/tests
+PYTHONPATH=tools/mapping-suggest/src  python3 -m unittest discover -s tools/mapping-suggest/tests
 PYTHONPATH=tools/audit-workbench/src  python3 -m unittest discover -s tools/audit-workbench/tests
 ```
 

@@ -37,6 +37,44 @@ def cell_text(value: Any) -> str:
     return str(value).strip()
 
 
+def _col_letter(index: int) -> str:
+    """0 起的列序号 → Excel 列字母（0→A，26→AA）。"""
+    letters = ""
+    number = int(index) + 1
+    while number > 0:
+        number, rem = divmod(number - 1, 26)
+        letters = chr(65 + rem) + letters
+    return letters
+
+
+def _extras_text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value).strip()
+
+
+def _extras_labels(header_rows: Sequence[Sequence[str]], indices: Sequence[int]) -> Dict[int, str]:
+    """兜底层 extras 的 key：该列最近的非空表头文字；没有就用列字母；重名加 [列字母]。"""
+    labels: Dict[int, str] = {}
+    counts: Dict[str, int] = {}
+    for index in indices:
+        label = ""
+        for values in reversed(list(header_rows)):
+            if index < len(values) and str(values[index]).strip():
+                label = str(values[index]).strip()
+                break
+        if not label:
+            label = _col_letter(index)
+        labels[index] = label
+        counts[label] = counts.get(label, 0) + 1
+    return {
+        index: (label if counts[label] == 1 else "%s [%s]" % (label, _col_letter(index)))
+        for index, label in labels.items()
+    }
+
+
 def col_index(letter: Any) -> int:
     text = str(letter).strip().upper()
     if not text or not text.isalpha():
@@ -205,6 +243,10 @@ def analyse_balances(
     data_start = int(mapping["data_start_row"])
     data_end = mapping.get("data_end_row")
     data_end = int(data_end) if data_end else None
+    # 兜底层 extras：没被任何字段映射到的列，原样存进 extras，不丢、不硬解释
+    mapped_indices = set(indices.values())
+    header_rows: List[List[str]] = []
+    unmapped_seen: set = set()
 
     result = BalanceResult()
     data_rows = 0
@@ -216,6 +258,7 @@ def analyse_balances(
 
     for row_number, values in rows:
         if row_number < data_start:
+            header_rows.append([_extras_text(value) for value in values])
             continue
         if data_end is not None and row_number > data_end:
             break
@@ -279,6 +322,15 @@ def analyse_balances(
             invalid_rows += 1
             continue
 
+        extras_raw: Dict[int, str] = {}
+        for index, value in enumerate(values):
+            if index in mapped_indices:
+                continue
+            extra_text = _extras_text(value)
+            if extra_text:
+                extras_raw[index] = extra_text
+                unmapped_seen.add(index)
+
         row = {
             "company": company,
             "period": period,
@@ -287,11 +339,18 @@ def analyse_balances(
             "level": 0,
             "parent_code": "",
             "is_leaf": True,
+            "extras": extras_raw,
             "src_row": row_number,
         }
         row.update({name: fmt_amount(amount) for name, amount in amounts.items()})
         result.balances.append(row)
         seen_codes[account_code] = row_number
+
+    # ---- 兜底层 extras：列序号 → 表头文字（重名加 [列字母]） ------------
+    extras_labels = _extras_labels(header_rows, sorted(unmapped_seen))
+    for row in result.balances:
+        raw_extras = row.get("extras") or {}
+        row["extras"] = {extras_labels[index]: raw_extras[index] for index in sorted(raw_extras)}
 
     # ---- 层级：最长前缀就是父级 ------------------------------------------
     codes = {row["account_code"] for row in result.balances}
@@ -527,7 +586,7 @@ def _write_csv(path: Path, rows: Sequence[dict], fieldnames: Sequence[str]) -> N
 
 BALANCE_FIELDS = [
     "company", "period", "account_code", "account_name", "level", "parent_code", "is_leaf",
-    "opening_debit", "opening_credit", "debit", "credit", "ending_debit", "ending_credit", "src_row",
+    "opening_debit", "opening_credit", "debit", "credit", "ending_debit", "ending_credit", "extras", "src_row",
 ]
 ISSUE_FIELDS = [
     "id", "rule", "severity", "category", "title", "detail", "company", "period",
@@ -542,7 +601,12 @@ RECONCILE_FIELDS = [
 def write_outputs(result: BalanceResult, out_dir: Path, *, source_file: str = "") -> None:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    _write_csv(out_dir / "balances.csv", result.balances, BALANCE_FIELDS)
+    csv_rows = []
+    for row in result.balances:
+        csv_row = dict(row)
+        csv_row["extras"] = json.dumps(row.get("extras") or {}, ensure_ascii=False) if row.get("extras") else ""
+        csv_rows.append(csv_row)
+    _write_csv(out_dir / "balances.csv", csv_rows, BALANCE_FIELDS)
     (out_dir / "balances.json").write_text(
         json.dumps(result.balances, ensure_ascii=False, indent=2), encoding="utf-8"
     )

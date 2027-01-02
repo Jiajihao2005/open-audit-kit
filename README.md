@@ -9,6 +9,7 @@
 **客户给两张表（序时账、科目余额表）→ 机器检查、算平、对账 → 出一套审计底稿 → 审计师复核签字。**
 
 ```
+（序时账 / 余额表的 mapping.json ← mapping-suggest：AI 看表头提一版，人确认后按表头指纹缓存）
 序时账.xlsx       → ledger-standard    → 标准分录 / 还原凭证 / 科目汇总 / 问题清单
 科目余额表.xlsx   → balance-standard   → 标准余额 / 试算平衡 / 和序时账对账
                           ↓ 账表勾稽 → 闸门（audit-workbench：high 拦住，不出底稿）
@@ -23,7 +24,7 @@
 >
 > 📌 **适用范围**：v0.1 只在**合成样例**上跑通过，真实数据只单独验证过 `ledger-standard`；
 > 现在的规则都是「账内自洽」型，还没接发票 / 凭证包 OCR / 抽样；
-> `mapping.json` 还要手写（`mapping-suggest` 未做）。
+> `mapping.json` 可以手写，也可以让 AI 看表头提一版（`mapping-suggest`，人核对确认后才用；未配 AI 时仍手写）。
 
 没接触过审计的人，看 [docs/FLOW.md](docs/FLOW.md)——整个流程、每一步在干什么、现在做到哪，用大白话写了一遍。
 
@@ -58,7 +59,8 @@ AI 审计最难的从来不是让模型「会说话」，而是让每一句结�
 | [ledger-standard](tools/ledger-standard/) | 序时账 → 标准分录 / 还原凭证 / 科目汇总表 / 问题清单 | ✅ v0.1 |
 | [balance-standard](tools/balance-standard/) | 科目余额表 → 标准余额 / 试算平衡 / 和序时账对账 | ✅ v0.1 |
 | [worksheet-builder](tools/worksheet-builder/) | 上面两个的产出 → 默认审计底稿：每个科目「程序表 / 审定表 / 明细表」+ 10 个全局部分（可开关） | ✅ v0.1 |
-| [audit-workbench](tools/audit-workbench/) | 本地工作台：上传账表 → 检查 / 闸门 → 出底稿；带引文回查 | ✅ v0.1 |
+| [mapping-suggest](tools/mapping-suggest/) | AI 看表头提出 mapping（列 → 字段），代码校验、人确认、表头指纹缓存；**AI 不碰金额** | ✅ v0.1 |
+| [audit-workbench](tools/audit-workbench/) | 本地工作台：上传账表 → 检查 / 闸门 → 出底稿；带引文回查、AI 识别格式提 mapping | ✅ v0.1 |
 | [ledger-entry.schema.json](templates/ledger-entry.schema.json) | 标准分录行的固定模板 | ✅ v0.1 |
 | [templates/voucher.schema.json](templates/voucher.schema.json) | 记账凭证的固定模板（草案） | 🚧 draft |
 | voucher-extract | 凭证包 → 纯文本语料（PDF / OFD / XLSX / 图片 OCR） | 计划 |
@@ -79,7 +81,10 @@ PYTHONPATH=tools/audit-workbench/src python3 -m audit_workbench
 ```
 
 浏览器打开 **http://127.0.0.1:8765/**，上传「序时账 + mapping」（可再给「科目余额表 + mapping」）。
-有 high 问题会被拦住、不出底稿；通过才生成 `audit-workbook.xlsx`。详见 [tools/audit-workbench/](tools/audit-workbench/)。
+mapping 不必手写：点「AI 识别序时账格式 → 提 mapping」，AI 看表头给一版，人核对（可改）后提交。
+有 high 问题会被拦住、不出底稿；通过才生成 `audit-workbook.xlsx`。
+AI 要配环境变量（`OAK_AI_BASE_URL` / `OAK_AI_MODEL`，可选 `OAK_AI_API_KEY`、`OAK_AI_PROTOCOL=openai|anthropic`），
+详见 [tools/audit-workbench/](tools/audit-workbench/) 与 [tools/mapping-suggest/](tools/mapping-suggest/)。
 
 ## 现在能用的：ledger-standard
 

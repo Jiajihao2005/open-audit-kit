@@ -90,18 +90,26 @@
       <div class="grid2">
         <div>
           <label>序时账（.xlsx，必填）</label>
-          <input type="file" id="ledger" accept=".xlsx">
+          <input type="file" id="ledger" accept=".xlsx" onchange="el('ledger-suggest').innerHTML=''">
           <div class="help">一行一条分录；借贷各一列；公司自己的表头用 mapping 翻译。</div>
-          <label>序时账 mapping（.json，必填）</label>
+          <label>序时账 mapping（.json，可选：不上传就点下面 AI 识别，或手写）</label>
           <input type="file" id="ledger_mapping" accept=".json">
-          <div class="help">列→字段的翻译表。现在要手写，AI 自动提 mapping 还没做。</div>
+          <div class="btnrow" style="margin-top:6px">
+            <button class="ghost" id="btn-suggest-ledger" onclick="suggestMapping('ledger')">AI 识别序时账格式 → 提 mapping</button>
+          </div>
+          <div class="help">AI 只看 sheet 名、前 12 行和每列统计（不传整表、不碰金额），提出「列 → 字段」；代码校验后给你核对、可改；提交后按表头指纹记住，同格式下次 0 次 AI。</div>
+          <div id="ledger-suggest"></div>
         </div>
         <div>
           <label>科目余额表（.xlsx，可选）</label>
-          <input type="file" id="balance" accept=".xlsx">
+          <input type="file" id="balance" accept=".xlsx" onchange="el('balance-suggest').innerHTML=''">
           <div class="help">给了一起做试算平衡 + 和序时账勾稽，才能出底稿。</div>
-          <label>科目余额表 mapping（.json，与上一起给）</label>
+          <label>科目余额表 mapping（.json，可选：与余额表一起给，或点下面 AI 识别）</label>
           <input type="file" id="balance_mapping" accept=".json">
+          <div class="btnrow" style="margin-top:6px">
+            <button class="ghost" id="btn-suggest-balance" onclick="suggestMapping('balance')">AI 识别余额表格式 → 提 mapping</button>
+          </div>
+          <div id="balance-suggest"></div>
           <label class="opt">公司名（可选，覆盖 mapping 里的 company）</label>
           <input type="text" id="company" placeholder="留空则用 mapping.company">
         </div>
@@ -202,24 +210,97 @@ function loadHealth(){
     if (!h.ok) {
       rows.push('<div class="banner error">缺少依赖：在仓库目录里跑 <span class="mono">python3 -m pip install openpyxl</span> 后再试。</div>');
     }
+    var ai = h.ai || {};
+    if (ai.configured) {
+      rows.push('<div class="banner ok">AI 已配置：' + esc(ai.protocol || '') + ' · ' + esc(ai.model || '') + ' · ' + esc(ai.base_url || '') + '（用于「AI 识别格式 → 提 mapping」）</div>');
+    } else {
+      rows.push('<div class="banner warn">AI 未配置：' + esc(ai.error || '') + '。不影响上传/手写 mapping；要 AI 识别格式，启动前设环境变量 OAK_AI_BASE_URL 和 OAK_AI_MODEL（可选 OAK_AI_API_KEY，OAK_AI_PROTOCOL=openai|anthropic）。</div>');
+    }
     el('health-body').innerHTML = rows.join('');
   }).catch(function(){});
 }
 
 // ------------------------------------------------------------------ flow
+function mappingFromText(kind){
+  var ta = el(kind + '_mapping_text');
+  if (!ta || !ta.value.trim()) return {blob: null, error: null};
+  var text = ta.value.trim();
+  try { JSON.parse(text); } catch (e) { return {blob: null, error: String(e)}; }
+  return {blob: new Blob([text], {type:'application/json'}), error: null};
+}
+
+function suggestMapping(kind){
+  var file = el(kind).files[0];
+  var title = (kind === 'ledger') ? '序时账' : '科目余额表';
+  var out = el(kind + '-suggest');
+  if (!file){ alert('请先选' + title + ' .xlsx，再点 AI 识别'); return; }
+  var btn = el('btn-suggest-' + kind);
+  btn.disabled = true;
+  out.innerHTML = '<div class="banner warn">正在让 AI 看' + title + '的表头提 mapping…（只发前 12 行与每列统计）</div>';
+  var fd = new FormData();
+  fd.append('file', file);
+  fd.append('kind', kind);
+  var company = el('company').value.trim();
+  if (company) fd.append('company', company);
+  fetch('/api/mapping/suggest', {method:'POST', body: fd}).then(function(r){ return r.json(); }).then(function(d){
+    btn.disabled = false;
+    if (d.error){ out.innerHTML = '<div class="banner error">'+esc(d.error)+'</div>'; return; }
+    renderSuggestion(kind, d);
+  }).catch(function(e){
+    btn.disabled = false;
+    out.innerHTML = '<div class="banner error">请求失败：'+esc(e)+'</div>';
+  });
+}
+
+function renderSuggestion(kind, d){
+  var out = el(kind + '-suggest');
+  var meta = d.meta || {};
+  var html = [];
+  if (meta.cached) {
+    html.push('<div class="banner ok">AI 识别：命中表头指纹缓存（同格式已确认过的 mapping，这次 0 次 AI）。</div>');
+  } else {
+    html.push('<div class="banner ok">AI 识别（' + esc(meta.model || '') + ' · ' + esc(meta.protocol || '') + '）：尝试 ' +
+      esc(meta.attempts) + ' 次；已过代码校验（只校验格式，不是审计结论）。请人核对后再用。</div>');
+  }
+  if (d.uncertain && d.uncertain.length) {
+    html.push('<div class="banner warn">AI 不确定的地方（请重点核对）：<br>' + d.uncertain.map(function(u){
+      return '· ' + esc(u.field || '?') + ' — ' + esc(u.reason || '');
+    }).join('<br>') + '</div>');
+  }
+  if (d.notes && d.notes.length) {
+    html.push('<div class="help">AI 备注：' + d.notes.map(esc).join('；') + '</div>');
+  }
+  html.push('<label>mapping（可以直接改；提交时用这一份）</label>');
+  html.push('<textarea id="' + kind + '_mapping_text" rows="12" class="mono" style="width:100%">' +
+    esc(JSON.stringify(d.mapping, null, 2)) + '</textarea>');
+  html.push('<div class="help">meta：' + (meta.cached ? 'cached' : 'model=' + esc(meta.model || '') + ' · prompt=' + esc(meta.prompt_version || '') +
+    ' · input_hash=' + esc((meta.input_hash || '').slice(0, 12))) + '</div>');
+  out.innerHTML = html.join('');
+}
+
 function submitRun(){
   var ledger = el('ledger').files[0];
   var lm = el('ledger_mapping').files[0];
   var balance = el('balance').files[0];
   var bm = el('balance_mapping').files[0];
   if (!ledger){ alert('请先选序时账 .xlsx'); return; }
-  if (!lm){ alert('请先选序时账的 mapping.json'); return; }
-  if (!!balance !== !!bm){ alert('科目余额表和它的 mapping 要一起给（要么都给，要么都不给）'); return; }
+  var lmRes = lm ? {blob: lm, error: null} : mappingFromText('ledger');
+  if (lmRes.error){ alert('序时账 mapping 不是合法 JSON：' + lmRes.error); return; }
+  if (!lmRes.blob){ alert('请上传序时账 mapping.json，或先点「AI 识别序时账格式 → 提 mapping」'); return; }
+  var bmRes;
+  if (bm) { bmRes = {blob: bm, error: null}; }
+  else if (balance) { bmRes = mappingFromText('balance'); }
+  else { bmRes = {blob: null, error: null}; }
+  if (bmRes.error){ alert('科目余额表 mapping 不是合法 JSON：' + bmRes.error); return; }
+  if (!!balance !== !!bmRes.blob){ alert('科目余额表和它的 mapping 要一起给（要么都给，要么都不给；余额表可以先点「AI 识别余额表格式」）'); return; }
 
   var fd = new FormData();
   fd.append('ledger', ledger);
-  fd.append('ledger_mapping', lm);
-  if (balance){ fd.append('balance', balance); fd.append('balance_mapping', bm); }
+  if (lm) fd.append('ledger_mapping', lm); else fd.append('ledger_mapping', lmRes.blob, 'ledger-mapping.json');
+  if (balance){
+    fd.append('balance', balance);
+    if (bm) fd.append('balance_mapping', bm); else fd.append('balance_mapping', bmRes.blob, 'balance-mapping.json');
+  }
   var company = el('company').value.trim();
   if (company) fd.append('company', company);
 

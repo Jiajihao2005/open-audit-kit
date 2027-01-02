@@ -294,6 +294,74 @@ class OutputTest(unittest.TestCase):
             self.assertIn("row", json.dumps(issues).lower())
 
 
+class ExtrasTest(unittest.TestCase):
+    """兜底层 extras：没映射到的列原样存进 extras，不丢、不硬解释。"""
+
+    def test_unmapped_columns_go_to_extras(self):
+        rows = [
+            (1, ["示例科技有限公司 序时账"]),
+            (2, ["序号", "日期", "凭证类型", "凭证号", "摘要", "科目编码", "科目名称", "借方金额", "贷方金额",
+                 "往来单位", "部门", "备注", "项目"]),
+            (3, ["1", "2026-07-02", "记", "001", "收到货款", "1002", "银行存款", "1000", "0", "示例客户", "",
+                 "银行回单", "A项目"]),
+            (4, ["2", "2026-07-02", "记", "001", "收到货款", "6001", "主营业务收入", "0", "1000", "示例客户", "", "", ""]),
+        ]
+        result = analyse(rows, make_mapping(data_start_row=3))
+        first, second = result.entries
+        self.assertEqual(first["extras"], {"序号": "1", "备注": "银行回单", "项目": "A项目"})
+        self.assertEqual(second["extras"], {"序号": "2"})
+        # 已映射的列（含 aux）不进 extras
+        self.assertNotIn("往来单位", first["extras"])
+        # vouchers.json 里的分录也带着 extras
+        self.assertEqual(result.vouchers[0]["entries"][0]["extras"]["备注"], "银行回单")
+
+    def test_duplicate_header_and_headerless_column(self):
+        rows = [
+            (1, ["备注", "日期", "凭证类型", "凭证号", "摘要", "科目编码", "科目名称", "借方金额", "贷方金额",
+                 "往来单位", "部门", "备注"]),
+            (2, ["甲", "2026-07-02", "记", "001", "收款", "1002", "银行存款", "1000", "0", "客户", "", "乙"]),
+        ]
+        result = analyse(rows, make_mapping(data_start_row=2))
+        self.assertEqual(result.entries[0]["extras"], {"备注 [A]": "甲", "备注 [L]": "乙"})
+        # 表头是空的、但映射外有数据 → key 用列字母
+        rows2 = [
+            (1, ["", "日期", "凭证类型", "凭证号", "摘要", "科目编码", "科目名称", "借方金额", "贷方金额",
+                 "往来单位", "部门", ""]),
+            (2, ["无表头", "2026-07-02", "记", "001", "收款", "1002", "银行存款", "1000", "0", "客户", "", "备注值"]),
+        ]
+        result2 = analyse(rows2, make_mapping(data_start_row=2))
+        self.assertEqual(result2.entries[0]["extras"], {"A": "无表头", "L": "备注值"})
+
+    def test_extras_written_to_csv_and_json(self):
+        rows = [
+            (1, ["序号", "日期", "凭证类型", "凭证号", "摘要", "科目编码", "科目名称", "借方金额", "贷方金额",
+                 "往来单位", "部门", "备注"]),
+            (2, ["7", "2026-07-02", "记", "001", "收款", "1002", "银行存款", "1000", "0", "客户", "", "回单号 123"]),
+        ]
+        result = analyse(rows, make_mapping(data_start_row=2), source_file="x.xlsx", source_sheet="序时账")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            write_outputs(result, out, source_file="x.xlsx")
+            with (out / "standard_entries.csv").open(encoding="utf-8-sig") as handle:
+                entries = list(csv.DictReader(handle))
+            self.assertEqual(json.loads(entries[0]["extras"]), {"序号": "7", "备注": "回单号 123"})
+            vouchers = json.loads((out / "vouchers.json").read_text(encoding="utf-8"))
+            self.assertEqual(vouchers[0]["entries"][0]["extras"], {"序号": "7", "备注": "回单号 123"})
+
+    def test_no_unmapped_columns_means_empty_extras(self):
+        rows = [
+            (1, ["日期", "凭证类型", "凭证号", "摘要", "科目编码", "科目名称", "借方金额", "贷方金额"]),
+            (2, ["2026-07-02", "记", "001", "收款", "1002", "银行存款", "1000", "0"]),
+        ]
+        mapping = {
+            "version": 1, "sheet": "序时账", "data_start_row": 2,
+            "columns": {"date": "A", "voucher_type": "B", "voucher": "C", "summary": "D",
+                        "account_code": "E", "account_name": "F", "debit": "G", "credit": "H"},
+        }
+        result = analyse(rows, mapping)
+        self.assertEqual(result.entries[0]["extras"], {})
+
+
 class CliTest(unittest.TestCase):
     def _write_xlsx(self, path, rows):
         from openpyxl import Workbook

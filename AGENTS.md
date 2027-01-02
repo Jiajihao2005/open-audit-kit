@@ -34,5 +34,5 @@
 ## 现在的下一步
 
 见 `docs/HANDOFF.md` 的「下一步，按这个顺序」：
-调整层 → `sample-select` → `mapping-suggest` → `ai-review-notes` → `template-import`。
-（稳定 ID、`audit-workbench` 已于 2026-12-31 完成。）
+工作台选表拼接 UI → 调整层（`adjustment-import`）→ `sample-select` → `ai-review-notes` → `template-import`。
+（稳定 ID、`audit-workbench` 已于 2026-12-31 完成；底稿按科目重写、`mapping-suggest` + extras 已于 2027-01-02 完成。）

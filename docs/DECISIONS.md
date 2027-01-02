@@ -129,3 +129,29 @@ AI 只处理需要判断的一小块。细则见 [TEMPLATE-FIRST.md](TEMPLATE-FI
 - **数据只在本机**：默认只监听 127.0.0.1；上传的账表按原文件名落到运行目录，不上传、不联网。
 - 以后加新工具（mapping-suggest / sample-select / adjustment-import / ai-review-notes）：
   在 `flow.py` 里加一个 stage，界面自动显示；要新接口就在 `server.py` 加一条路由。
+
+
+## D-17 AI 只提 mapping 的边界 + 模板三层（核心 / aux / extras）
+
+**AI 提 mapping（`mapping-suggest`）的边界**：
+- AI 只看「表头画像」：sheet 名、前 12 行、每列统计（非空 / 数字计数、前 5 个样例，前 200 行内）——
+  **不给全表、不输出任何金额**；只提列字母、sheet 名、`data_start_row`、期间 / 公司字符串。
+- 输出先过 `ledger-standard` / `balance-standard` 自己的 `validate_mapping`（不另写一套规则），
+  再加「列不超表宽、不重复用同一列」检查；不过最多重试 1 次（把校验错误反馈回 AI），仍不过报错，不硬用。
+- 不确定的字段写进 `uncertain`，不猜；人核对（可改）后提交才算数。
+- 每次调用独立：记 `model` / `protocol` / `prompt_version`（`mapping-suggest/v1`）/ `input_hash` / `calls`。
+- 表头指纹缓存：kind + sheet 名 + 前 8 行里最像表头的一行文字；**只存人确认过的**
+  （CLI `--remember` 或工作台提交成功后自动记）；命中缓存仍会再校验一次。
+- 模型端点全走环境变量 `OAK_AI_*`（OpenAI 兼容默认，`anthropic` 可选）；未配置时不影响手写 mapping。
+- 工作台：`POST /api/mapping/suggest` 只提建议、不开流程、不写运行记录；提交时前端把可改的 textarea
+  转成 Blob 作为 mapping 上传，成功后按指纹记入缓存。
+
+**模板三层（“不卡死数据结构”，但不承诺“什么账都能自动审”）**：
+1. 核心层（小而硬）：公司、期间、日期、凭证号、行号、摘要、科目编码、科目名称、借方、贷方、来源行。
+2. 常用扩展层 `aux`：往来单位 / 部门 / 项目 / 人员 / 币种…（mapping 里点名的键值袋）。
+3. 兜底层 `extras`：**没被映射到的列原样存进 `extras`**（JSON 对象字符串；key 用表头文字，
+   重名加 `[列字母]`，无表头用列字母；空值不写）——不丢、不硬解释、不进任何规则、不算数；
+   以后确认有用再升成 `aux` 或标准字段。`ledger-standard`（`standard_entries.csv` / `vouchers.json`）
+   与 `balance-standard`（`balances.csv` / `balances.json`）已实现。
+- 之前未映射列被静默丢弃，违背「不猜、不无声丢行」；`extras` 补上这个缺口。
+- 模板带版本：`mapping.json` 有 `version: 1`；新增字段向后兼容。

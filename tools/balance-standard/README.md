@@ -44,6 +44,11 @@ balance-standard ../worksheet-builder/examples/balance-2026-07.xlsx \
 | `columns.ending_debit` / `ending_credit` | 期末余额 借 / 贷（必填） |
 | `skip_rows_if_contains` | 任意单元格含这些词的行跳过；跳过的行记进 `excluded_rows.csv` |
 
+映射单可手写，也可用 [`mapping-suggest`](../mapping-suggest/) 让 AI 看表头提一版（`--kind balance`），人确认后再用。
+
+**兜底层 `extras`**：没被任何字段映射到的列，原值按列收进每行的 `extras`（JSON 对象）——不丢、不硬解释。
+key 用该列的表头文字（重名加 `[列字母]`；没表头用列字母）；空值不写。`extras` 不进任何规则、不算数。
+
 金额口径与 `ledger-standard` 一致：`Decimal`，元，到分；空 / 横杠 = 0；允许负数。
 期初 / 期末是 **借、贷两列**（不是「方向 + 金额」）；`方向 + 金额` 的格式下一版支持。
 
@@ -57,7 +62,7 @@ balance-standard ../worksheet-builder/examples/balance-2026-07.xlsx \
 
 | 文件 | 是什么 |
 | --- | --- |
-| `balances.csv` / `balances.json` | 标准余额行：编码 / 名称 / level / parent_code / is_leaf / 六个金额 / src_row |
+| `balances.csv` / `balances.json` | 标准余额行：编码 / 名称 / level / parent_code / is_leaf / 六个金额 / extras（未映射列原值，JSON）/ src_row |
 | `issues.csv` / `issues.json` | 检查结果（BA-* 与 RC-* 规则），带稳定 `issue_key` |
 | `reconcile.csv` | 按科目：余额表借方 / 贷方 vs 序时账汇总借方 / 贷方，差多少，状态 |
 | `excluded_rows.csv` | 跳过的行 |

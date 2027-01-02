@@ -47,7 +47,8 @@
 | 4 | 底稿 | 人写审计说明 / 结论、调整、抽凭、复核签字 | 复核后的底稿 |
 
 `mapping.json` 是什么：一张「公司的列 → 我们的字段」翻译表。例：`"date": "B"` 表示日期在第 B 列。
-它现在是手写的（也是以后 AI 只该做的那件事）。
+可以手写，也可以让 `mapping-suggest` 的 AI 看表头提一版（人核对确认后才用）；
+AI 只看表头与前几行，不碰金额。没被映射到的列不会丢，原样收进 `extras`（只是存档，不算数）。
 
 ## 最后出的那本 xlsx 里有什么
 
@@ -136,7 +137,7 @@ PYTHONPATH=tools/worksheet-builder/src python3 -m worksheet_builder \
 | `worksheet-builder`（→ 12 部分默认底稿） | ✅ v0.1 |
 | `evidence-lint`（AI 写的引文回查原文） | ✅ v0.1 |
 | `audit-workbench`（本地工作台：上传账表 → 检查 / 闸门 → 出底稿） | ✅ v0.1 |
-| `mapping.json` | 🟡 先手写；`mapping-suggest` 未做 |
+| `mapping.json` | ✅ 手写，或 `mapping-suggest`（AI 提 + 人确认 + 表头指纹缓存）；工作台可点按钮 |
 | 调整分录接入（未审数 → 调整 → 审定数） | ❌ 未做 |
 | AI 写审计说明 / 结论草稿（每次独立调用） | ❌ 未做 |
 | 上传别家底稿 / 鉴权 / 审计轨迹 | ❌ 未做 |

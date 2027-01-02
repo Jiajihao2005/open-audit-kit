@@ -229,6 +229,41 @@ class OutputTest(unittest.TestCase):
                 self.assertEqual(len(list(csv.DictReader(handle))), 9)
 
 
+class ExtrasTest(unittest.TestCase):
+    """兜底层 extras：没映射到的列原样存进 extras。"""
+
+    def test_unmapped_columns_go_to_extras(self):
+        rows = [
+            (1, ["科目编码", "科目名称", "期初借方", "期初贷方", "本期借方", "本期贷方", "期末借方", "期末贷方",
+                 "备注", "辅助核算"]),
+            (2, ["1001", "库存现金", "5000.00", "0", "0", "0", "5000.00", "0", "现金盘点", "部门=财务部"]),
+            (3, ["1002", "银行存款", "100000.00", "0", "50000.00", "30000.00", "120000.00", "0", "", ""]),
+        ]
+        result = analyse_balances(rows, make_mapping(), source_sheet="科目余额表")
+        first, second = result.balances
+        self.assertEqual(first["extras"], {"备注": "现金盘点", "辅助核算": "部门=财务部"})
+        self.assertEqual(second["extras"], {})
+        # 金额列 / 已映射列不进 extras
+        self.assertNotIn("期初借方", first["extras"])
+
+    def test_duplicate_header_and_csv_output(self):
+        rows = [
+            (1, ["科目编码", "科目名称", "期初借方", "期初贷方", "本期借方", "本期贷方", "期末借方", "期末贷方",
+                 "备注", "备注"]),
+            (2, ["1001", "库存现金", "5000.00", "0", "0", "0", "5000.00", "0", "甲", "乙"]),
+        ]
+        result = analyse_balances(rows, make_mapping())
+        self.assertEqual(result.balances[0]["extras"], {"备注 [I]": "甲", "备注 [J]": "乙"})
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            write_outputs(result, out, source_file="x.xlsx")
+            with (out / "balances.csv").open(encoding="utf-8-sig") as handle:
+                csv_rows = list(csv.DictReader(handle))
+            self.assertEqual(json.loads(csv_rows[0]["extras"]), {"备注 [I]": "甲", "备注 [J]": "乙"})
+            rows_json = json.loads((out / "balances.json").read_text(encoding="utf-8"))
+            self.assertEqual(rows_json[0]["extras"], {"备注 [I]": "甲", "备注 [J]": "乙"})
+
+
 class CliTest(unittest.TestCase):
     def _write_xlsx(self, path, rows):
         from openpyxl import Workbook

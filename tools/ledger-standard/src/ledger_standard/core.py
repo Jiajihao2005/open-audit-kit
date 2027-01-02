@@ -58,6 +58,36 @@ def issue_key(issue: dict) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _col_letter(index: int) -> str:
+    """0 起的列序号 → Excel 列字母（0→A，26→AA）。"""
+    letters = ""
+    number = int(index) + 1
+    while number > 0:
+        number, rem = divmod(number - 1, 26)
+        letters = chr(65 + rem) + letters
+    return letters
+
+
+def _extras_labels(header_rows: Sequence[Sequence[str]], indices: Sequence[int]) -> Dict[int, str]:
+    """兜底层 extras 的 key：该列最近的非空表头文字；没有就用列字母；重名加 [列字母]。"""
+    labels: Dict[int, str] = {}
+    counts: Dict[str, int] = {}
+    for index in indices:
+        label = ""
+        for values in reversed(list(header_rows)):
+            if index < len(values) and str(values[index]).strip():
+                label = str(values[index]).strip()
+                break
+        if not label:
+            label = _col_letter(index)
+        labels[index] = label
+        counts[label] = counts.get(label, 0) + 1
+    return {
+        index: (label if counts[label] == 1 else "%s [%s]" % (label, _col_letter(index)))
+        for index, label in labels.items()
+    }
+
+
 def cell_text(value: Any) -> str:
     """把单元格内容转成用于显示的字符串。"""
     if value is None:
@@ -354,6 +384,10 @@ def analyse(
     data_start = int(mapping["data_start_row"])
     data_end = mapping.get("data_end_row")
     data_end = int(data_end) if data_end else None
+    # 兜底层 extras：没被任何字段（含 aux）映射到的列，原样存进 extras，不丢、不硬解释
+    mapped_indices = set(indices.values()) | set(aux_indices.values())
+    header_rows: List[List[str]] = []
+    unmapped_seen: set = set()
 
     result = AnalyseResult()
     invalid_rows = 0
@@ -370,6 +404,7 @@ def analyse(
 
     for row_number, values in rows:
         if row_number < data_start:
+            header_rows.append([cell_text(value) for value in values])
             continue
         if data_end is not None and row_number > data_end:
             break
@@ -396,6 +431,15 @@ def analyse(
         row_company = cell_text(raw.get("company_column")) or company
         aux = {label: cell_text(values[index]) if index < len(values) else "" for label, index in aux_indices.items()}
         aux = {label: value for label, value in aux.items() if value}
+        # 兜底层：未映射列按列序号暂存（循环结束后再换成表头文字当 key）
+        extras_raw: Dict[int, str] = {}
+        for index, value in enumerate(values):
+            if index in mapped_indices:
+                continue
+            extra_text = cell_text(value)
+            if extra_text:
+                extras_raw[index] = extra_text
+                unmapped_seen.add(index)
 
         problems = False
         date_iso, date_error = parse_date(raw.get("date"))
@@ -567,11 +611,18 @@ def analyse(
                 "debit": fmt_amount(debit),
                 "credit": fmt_amount(credit),
                 "aux": aux,
+                "extras": extras_raw,
                 "src_file": source_file,
                 "src_sheet": sheet_name,
                 "src_row": row_number,
             }
         )
+
+    # ---- 兜底层 extras：列序号 → 表头文字（重名加 [列字母]） ------------
+    extras_labels = _extras_labels(header_rows, sorted(unmapped_seen))
+    for entry in result.entries:
+        raw_extras = entry.get("extras") or {}
+        entry["extras"] = {extras_labels[index]: raw_extras[index] for index in sorted(raw_extras)}
 
     # ---- 给分录铺上行号（同一凭证里按原始行序 1..n） --------------------
     groups: Dict[Tuple[str, str, str], List[dict]] = defaultdict(list)
@@ -681,6 +732,7 @@ def analyse(
                         "debit": item["debit"],
                         "credit": item["credit"],
                         "aux": item["aux"],
+                        "extras": item["extras"],
                         "src_row": item["src_row"],
                     }
                     for item in items
@@ -897,6 +949,7 @@ ENTRY_FIELDS = [
     "debit",
     "credit",
     "aux",
+    "extras",
     "src_file",
     "src_sheet",
     "src_row",
@@ -950,6 +1003,7 @@ def write_outputs(result: AnalyseResult, out_dir: Path, *, source_file: str = ""
     for entry in result.entries:
         row = dict(entry)
         row["aux"] = json.dumps(entry["aux"], ensure_ascii=False) if entry["aux"] else ""
+        row["extras"] = json.dumps(entry["extras"], ensure_ascii=False) if entry["extras"] else ""
         entry_rows.append(row)
     _write_csv(out_dir / "standard_entries.csv", entry_rows, ENTRY_FIELDS)
 

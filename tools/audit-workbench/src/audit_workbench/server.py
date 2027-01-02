@@ -8,6 +8,7 @@
   GET  /api/runs/<id>/files/<key>  下载产物（key 见 flow.ARTIFACTS；lint 用 key=result）
   POST /api/runs                   上传 序时账 / 余额表 + mapping，开一次流程（multipart/form-data）
   POST /api/runs/example           用仓库里的合成样例开一次流程
+  POST /api/mapping/suggest        AI 识别账表格式，提 mapping（multipart：file + kind=ledger|balance）
   POST /api/lint                   引文回查（multipart：findings + corpus…）
   POST /api/lint/example           用 evidence-lint 的合成样例做一次引文回查
 
@@ -21,6 +22,7 @@ import importlib
 import json
 import shutil
 import sys
+import tempfile
 import threading
 import traceback
 from email.parser import BytesParser
@@ -121,6 +123,13 @@ def _tool_info(module_name: str) -> Dict[str, Any]:
         return {"available": False, "error": "%s: %s" % (type(exc).__name__, exc)}
 
 
+def _mapping_suggest():
+    """import mapping-suggest（仓库里直接跑时把同级 tools/*/src 加到 sys.path）。"""
+    flow._ensure_sibling_src()
+    import mapping_suggest  # type: ignore
+    return mapping_suggest
+
+
 def _content_disposition(filename: str) -> str:
     ascii_name = filename.encode("ascii", "ignore").decode("ascii").replace('"', "")
     ascii_name = ascii_name or "download"
@@ -146,11 +155,19 @@ class WorkbenchApp:
             ("balance-standard", "balance_standard"),
             ("worksheet-builder", "worksheet_builder"),
             ("evidence-lint", "evidence_lint"),
+            ("mapping-suggest", "mapping_suggest"),
         ):
             tools[key] = _tool_info(module_name)
+        ai_info: Dict[str, Any] = {"configured": False, "error": "mapping-suggest 不可用"}
+        try:
+            ms = _mapping_suggest()
+            ai_info = ms.ai.describe()
+        except Exception as exc:  # pragma: no cover - 缺包时
+            ai_info = {"configured": False, "error": str(exc)}
         return {
             "ok": all(item["available"] for item in tools.values()),
             "tools": tools,
+            "ai": ai_info,
             "runs_dir": str(self.store.root),
             "version": flow.VERSION,
         }
@@ -228,8 +245,62 @@ class WorkbenchApp:
         meta["inputs"] = {key: {"file": path.name, "bytes": path.stat().st_size} for key, path in saved.items()}
         meta["company"] = company
         self.store.write_meta(run_dir, meta)
+        self._remember_mappings(saved)
         self._start_flow_thread(run_dir, saved, company)
         return 202, {"run_id": run_dir.name, "state": "running"}
+
+    def _remember_mappings(self, saved: Dict[str, Path]) -> None:
+        """人提交的 mapping（可能是 AI 提后改过的）按表头指纹记住：同格式下次 0 次 AI。失败不影响流程。"""
+        try:
+            ms = _mapping_suggest()
+        except Exception:
+            return
+        for kind, file_key, mapping_key in (("ledger", "ledger", "ledger_mapping"),
+                                            ("balance", "balance", "balance_mapping")):
+            if file_key not in saved or mapping_key not in saved:
+                continue
+            try:
+                mapping = json.loads(saved[mapping_key].read_text(encoding="utf-8-sig"))
+                if not isinstance(mapping, dict):
+                    continue
+                ms.remember_mapping(str(saved[file_key]), kind, mapping, source="workbench")
+            except Exception:
+                continue
+
+    def suggest_mapping(self, files: Dict[str, List[dict]], fields: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+        """POST /api/mapping/suggest：AI 看账表表头提 mapping（不改任何文件，也不开流程）。"""
+        kind = (fields.get("kind") or "").strip()
+        if kind not in ("ledger", "balance"):
+            return 400, {"error": "kind 只能是 ledger 或 balance"}
+        part = _first(files.get("file"))
+        if not part:
+            return 400, {"error": "缺少账表 .xlsx 文件（file）"}
+        name = safe_filename(part["filename"], "ledger.xlsx" if kind == "ledger" else "balance.xlsx")
+        if Path(name).suffix.lower() != ".xlsx":
+            return 400, {"error": "只支持 .xlsx 文件（拿到的是 %s）" % name}
+        try:
+            ms = _mapping_suggest()
+        except Exception as exc:
+            return 500, {"error": "找不到 mapping-suggest：%s" % exc}
+        period = (fields.get("period") or "").strip() or None
+        company = (fields.get("company") or "").strip() or None
+        sheet = (fields.get("sheet") or "").strip() or None
+        use_cache = (fields.get("no_cache") or "").lower() not in ("1", "true", "yes")
+        try:
+            with tempfile.TemporaryDirectory(prefix="oak-suggest-") as tmp:
+                temp_path = Path(tmp) / name
+                temp_path.write_bytes(part["data"])
+                suggestion = ms.suggest_mapping(
+                    str(temp_path), kind, period=period, company=company,
+                    use_cache=use_cache, only_sheet=sheet,
+                )
+        except ms.ai.AINotConfigured as exc:
+            return 400, {"error": str(exc)}
+        except (ms.ai.AIError, ms.SuggestError, ValueError, OSError) as exc:
+            return 502, {"error": str(exc)}
+        payload = suggestion.to_dict()
+        payload["meta"]["file"] = part["filename"] or name
+        return 200, payload
 
     def create_example_run(self) -> Tuple[int, Dict[str, Any]]:
         sources = (
@@ -505,6 +576,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/runs/example":
             code, payload = app.create_example_run()
+            self._json(code, payload)
+            return
+        if path == "/api/mapping/suggest":
+            body = self._read_body()
+            files, fields = split_parts(parse_multipart(self.headers.get("Content-Type", ""), body))
+            code, payload = app.suggest_mapping(files, fields)
             self._json(code, payload)
             return
         if path == "/api/lint":

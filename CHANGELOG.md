@@ -17,11 +17,18 @@
   （`00_封面` … `09_使用说明`）；审定表带上期对比、账项调整 / 重分类调整 / 变动额 / 变动率 / 原因分析；
   损益类明细表按 1–12 月发生额；新增可选 `--balance-prior-out`（上期科目余额表）；13 个 section key
 - `audit-workbench` 的下一步提示改为新底稿编号（`07_问题清单` / `08_复核记录`）
+- `tools/mapping-suggest` v0.1 —— AI 看账表表头提出 `mapping.json`（ledger / balance），
+  代码用现有 `validate_mapping` 校验、不过最多重试 1 次；输出 `uncertain` / `notes` / `meta`
+  （model / protocol / prompt_version / input_hash）；表头指纹缓存（`--remember` 或工作台提交后记住，同格式 0 次 AI）；
+  模型端点走 `OAK_AI_PROTOCOL` / `OAK_AI_BASE_URL` / `OAK_AI_MODEL` / `OAK_AI_API_KEY`
+- `audit-workbench`：mapping 改可选，新增「AI 识别序时账 / 余额表格式 → 提 mapping」按钮与可改文本框；
+  新接口 `POST /api/mapping/suggest`；`/api/health` 返回 `ai` 配置状态；提交成功后按表头指纹记住 mapping
+- `ledger-standard` / `balance-standard`：未映射列原样收进 `extras`（兜底层），不再静默丢弃（CSV 新列 `extras` + JSON）
 
 ### Planned（按顺序）
 
+- 工作台「选表拼接」UI（勾选要哪些表 → 组成底稿）
 - `adjustment-import` + 调整层（未审 baseline + 调整单）
-- `mapping-suggest`（AI 提 mapping，人确认，表头指纹缓存）
 - `sample-select` / `sample-test` 抽凭选样（见 docs/SAMPLING.md）
 - `ai-review-notes`（每次独立调用）、`template-import`
 - `voucher-extract`、`invoice-facts`、`finding-deliver`、`eval-kit`

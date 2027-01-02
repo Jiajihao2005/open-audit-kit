@@ -155,3 +155,18 @@
   - 工作台 flow.py 的 next_actions 旧文案 09/10 → 07/08。
 - 用户同时提了后续方向（已写进 HANDOFF/ROADMAP）：工作台选表拼接 UI、调整层、
   template-import、模型无关的 AI API 层。
+
+
+## 2027-01-02 — AI 提 mapping（mapping-suggest）+ 兜底层 extras
+
+- 用户需求：「账映射到模版还是纯代码，改成 AI 判断账的格式再映射」。
+- 新增 `tools/mapping-suggest` v0.1：
+  - `profile.py` 读表头画像（sheet 名、前 12 行、每列统计）与表头指纹；
+  - `ai.py` 模型无关的最小客户端（OpenAI 兼容 / Anthropic，标准库 urllib，环境变量 `OAK_AI_*`）；
+  - `suggest.py` 提示词 + JSON 解析 + 规范化 + `validate_mapping` 校验 + 最多重试 1 次 + `meta` 记录；
+  - `cache.py` 表头指纹缓存（人确认过的 mapping，同格式 0 次 AI）；`cli.py` 写 mapping 与 `.suggest.json`。
+- 工作台：`POST /api/mapping/suggest`；上传区 mapping 改可选，加「AI 识别格式 → 提 mapping」按钮，
+  建议展示 `uncertain` / `notes` + 可改 textarea；`/api/health` 加 `ai`；提交成功后自动按指纹记住 mapping。
+- 兜底层：`ledger-standard` / `balance-standard` 把未映射列原样收进 `extras`（CSV 列 + JSON），不丢、不硬解释。
+- 测试：mapping-suggest 51（本地假 AI HTTP 服务器，不联网）、工作台 15 → 24（含一条走真 HTTP 的 /api/mapping/suggest 冒烟）、ledger 25 → 29、balance 21 → 23；
+  总数 105 → 171。新增 DECISIONS D-17。
