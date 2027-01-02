@@ -17,6 +17,19 @@
 
 更多：[作者](docs/AUTHOR.md) · [差异化](docs/DIFFERENTIATION.md) · [FAQ](docs/FAQ.md)
 
+## 项目状态（2027-01-02）
+
+**整个流程都在这个仓库里**——从想法到代码到决定：
+[FLOW](docs/FLOW.md)（流程）· [PRINCIPLES](docs/PRINCIPLES.md)（原则）· [ROADMAP](docs/ROADMAP.md)（做到哪）·
+[HANDOFF](docs/HANDOFF.md)（接手先读）· [DECISIONS](docs/DECISIONS.md)（决定）· [DEVLOG](docs/DEVLOG.md)（过程留痕）·
+[CHANGELOG](CHANGELOG.md)（版本）。
+
+**还在做。** 现在是 v0.1（101 个测试）；还缺调整层、抽凭、自定义底稿、AI 判断……
+接下来做 `mapping-suggest`、`template-import`（见 [ROADMAP](docs/ROADMAP.md)）。
+
+更新节奏随缘——**有人看、有人用、有人提意见，就更；没人看就当作品集。**
+觉得有用：给个 star，或者开个 issue 说你想用它做什么。
+
 ## 目标
 
 **让一个实习生，用正常的 Excel / 浏览器，就能把「导账 → 找问题 → 抽凭 → 透视」全走完。**
