@@ -8,7 +8,7 @@
 - [x] `evidence-lint` v0.1：把「引文是否在原文里」变成一个可退出码的检查
 - [x] `ledger-standard` v0.1：序时账 xlsx → 标准分录行 / 还原凭证 / 科目汇总表 / 问题清单
 - [x] `balance-standard` v0.1：科目余额表 → 标准余额行 / 试算平衡 / 与序时账汇总对账
-- [x] `worksheet-builder` v0.1：默认审计底稿 12 个部分，可 `--include` / `--exclude`
+- [x] `worksheet-builder` v0.1：默认审计底稿——按科目三件套（程序表 / 审定表 / 明细表）+ 全局 10 部分，可 `--include` / `--exclude`
 - [x] `audit-workbench` v0.1：本地工作台，把上面几个缝成一条线 + 闸门 + 引文回查（最小成品）
 - [x] `templates/voucher.schema.json`、`templates/ledger-entry.schema.json`
 - [x] 合成样例（`tools/evidence-lint/examples/`、`tools/ledger-standard/examples/`）
@@ -19,6 +19,8 @@
 - [x] 稳定 ID：issue_key / entry_key 用 hash，重跑不变（已完成 2026-12-31）
 - [x] 第一次真实数据测试（8 科目 ~6 万行 + 10 万行分片）→ [FIRST-REAL-TEST.md](FIRST-REAL-TEST.md)
 - [x] `audit-workbench`：上传账表 → 检查 / 闸门 → 出底稿（本地工作台，替掉原 `audit-flow` CLI）
+- [x] 底稿重写：按报表项目分科目，每个一级科目程序表 / 审定表 / 明细表三件套 + 全局 10 部分（2027-01-02）
+- [ ] 工作台「选表拼接」：勾选要哪些表 → 点一下组成底稿 → 下载（透传 `--include` / `--exclude`，可加上期余额表）
 - [ ] `adjustment-import` + 调整层：未审 baseline + 调整单，不重传整本账（见 ADJUSTMENTS.md）
 - [ ] `mapping-suggest`：AI 看表头提 mapping；人确认 + 表头指纹缓存
 - [ ] `ai-review-notes`：每次独立调用，写审计说明草稿，带证据
@@ -29,8 +31,8 @@
 - [x] **`ledger-standard`** v0.1 —— xlsx + mapping → 标准分录行 / 还原凭证 / 科目汇总表 / 问题清单
   （12 条 DQ 规则 + 2 条缺口提示：借贷不平、断号、摘要为空、金额/日期读不了……）
 - [x] **`balance-standard`** v0.1 —— 科目余额表 → 标准余额行 / 层级 / 试算平衡 / 与序时账本期发生额对账
-- [x] **`worksheet-builder`** v0.1 —— 默认审计底稿：审定表、试算平衡表、二级明细表、账表勾稽、
-  问题清单、复核记录等 12 个部分；全部由代码生成
+- [x] **`worksheet-builder`** v0.1 —— 默认审计底稿：按报表项目分科目（E/F/G/H），每个一级科目
+  程序表 / 审定表 / 明细表三件套 + 全局 10 部分；全部由代码生成（2027-01-02 按实务底稿重写）
 - [ ] **`mapping-suggest`** —— AI 看表头 + 几行样例，提一份 mapping；人确认；
   按「表头指纹」存下来，下次同格式 0 次 AI
 - [ ] **格式变换** —— 「方向 + 金额」；多级表头 / 合并单元格；多公司 / 多 sheet

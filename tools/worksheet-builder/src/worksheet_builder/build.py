@@ -10,9 +10,21 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from .data import WorkbookData, leaves, to_decimal
+from .data import (
+    CATEGORY_NAMES,
+    WorkbookData,
+    account_category,
+    is_income,
+    leaves,
+    leaves_of,
+    monthly_net,
+    prior_lookup,
+    to_decimal,
+    top_accounts,
+)
 
-SECTION_SPECS = [
+# 全局（固定一张 sheet）的部分，按生成顺序
+GLOBAL_SECTION_SPECS = [
     {"key": "cover", "index": "00", "sheet": "00_封面", "title": "封面",
      "desc": "被审计单位、会计期间、编制 / 复核签署"},
     {"key": "toc", "index": "01", "sheet": "01_目录", "title": "目录与索引",
@@ -23,21 +35,26 @@ SECTION_SPECS = [
      "desc": "审计调整分录模板（待填）"},
     {"key": "misstatement", "index": "04", "sheet": "04_未更正错报", "title": "未更正错报汇总",
      "desc": "未更正错报模板（待填）"},
-    {"key": "audit", "index": "05", "sheet": "05_科目审定表", "title": "科目审定表",
-     "desc": "末级科目：期初 → 期末未审 → 审计调整 → 期末审定"},
-    {"key": "detail", "index": "06", "sheet": "06_二级明细表", "title": "二级科目明细表",
-     "desc": "序时账全量分录，按科目展开"},
-    {"key": "recon", "index": "07", "sheet": "07_账表勾稽", "title": "账表勾稽",
+    {"key": "recon", "index": "05", "sheet": "05_账表勾稽", "title": "账表勾稽",
      "desc": "科目余额表 vs 序时账汇总"},
-    {"key": "sample", "index": "08", "sheet": "08_抽凭检查表", "title": "抽凭检查表",
+    {"key": "sample", "index": "06", "sheet": "06_抽凭检查表", "title": "抽凭检查表",
      "desc": "抽凭检查模板（待填）"},
-    {"key": "issues", "index": "09", "sheet": "09_问题清单", "title": "问题清单",
+    {"key": "issues", "index": "07", "sheet": "07_问题清单", "title": "问题清单",
      "desc": "ledger-standard 与 balance-standard 的问题汇总"},
-    {"key": "review", "index": "10", "sheet": "10_复核记录", "title": "复核记录",
+    {"key": "review", "index": "08", "sheet": "08_复核记录", "title": "复核记录",
      "desc": "编制 / 复核签署与自动检查结果"},
-    {"key": "notes", "index": "11", "sheet": "11_使用说明", "title": "使用说明",
+    {"key": "notes", "index": "09", "sheet": "09_使用说明", "title": "使用说明",
      "desc": "边界、来源与重新生成的方法"},
 ]
+
+# 按科目（报表项目）展开的部分：每个一级科目生成一张
+ACCOUNT_SECTION_SPECS = [
+    {"key": "program", "title": "程序表", "desc": "实质性程序：审计目标与审计过程"},
+    {"key": "audit", "title": "审定表", "desc": "上期/本期、未审/账项调整/重分类/审定、变动分析"},
+    {"key": "detail", "title": "明细表", "desc": "明细科目：发生额/余额，含调整列"},
+]
+
+SECTION_SPECS = GLOBAL_SECTION_SPECS + ACCOUNT_SECTION_SPECS
 
 
 def default_sections() -> List[str]:
@@ -52,6 +69,40 @@ def spec_for(key: str) -> dict:
         if spec["key"] == key:
             return spec
     raise KeyError(key)
+
+
+def _safe_sheet_name(name: Any) -> str:
+    text = str(name or "").strip()
+    for char in "[]:*?/\\":
+        text = text.replace(char, "_")
+    return text[:24] or "科目"
+
+
+def account_sheet_name(category: str, seq: int, top: dict, key: str) -> str:
+    suffix = {"program": "程序表", "audit": "审定表", "detail": "明细表"}[key]
+    name = _safe_sheet_name(top.get("account_name") or top.get("account_code"))
+    return "%s%02d_%s_%s" % (category, seq, name, suffix)
+
+
+def account_sheets(data: WorkbookData, enabled_keys: set) -> List[dict]:
+    """按科目展开的 sheet 清单（按生成顺序：每个一级科目 程序表→审定表→明细表）。"""
+    result: List[dict] = []
+    seq_by_category: dict = {}
+    for top in top_accounts(data):
+        category = account_category(top.get("account_code", ""))
+        seq_by_category[category] = seq_by_category.get(category, 0) + 1
+        seq = seq_by_category[category]
+        for spec in ACCOUNT_SECTION_SPECS:
+            if spec["key"] not in enabled_keys:
+                continue
+            result.append({
+                "key": spec["key"],
+                "sheet": account_sheet_name(category, seq, top, spec["key"]),
+                "top": top,
+                "category": category,
+                "index": "%s%02d" % (category, seq),
+            })
+    return result
 
 
 # ---------------------------------------------------------------------------
@@ -145,16 +196,24 @@ def _build_toc(ws, data: WorkbookData, enabled: set) -> None:
     ws["A1"] = "目录与索引"
     ws["A1"].font = TITLE_FONT
     ws.cell(row=2, column=1,
-            value="本工作簿启用 %d / %d 个部分（用 --include / --exclude 选择；也可以在 Excel 里隐藏工作表）"
-            % (len(enabled), len(SECTION_SPECS))).font = SUB_FONT
+            value="本工作簿启用 %d 个部分（用 --include / --exclude 选择；也可以在 Excel 里隐藏工作表）"
+            % len(enabled)).font = SUB_FONT
     headers = ["索引号", "工作表", "内容", "状态"]
-    _header(ws, 4, headers, [8, 24, 46, 12])
+    _header(ws, 4, headers, [10, 34, 46, 12])
     row = 5
-    for spec in SECTION_SPECS:
+    for spec in GLOBAL_SECTION_SPECS:
         ws.cell(row=row, column=1, value=spec["index"])
         ws.cell(row=row, column=2, value=spec["sheet"])
         ws.cell(row=row, column=3, value=spec["desc"])
         ws.cell(row=row, column=4, value="已生成" if spec["key"] in enabled else "未启用")
+        _border_row(ws, row, 4)
+        row += 1
+    # 按科目展开的 sheet
+    for item in account_sheets(data, enabled):
+        ws.cell(row=row, column=1, value=item["index"])
+        ws.cell(row=row, column=2, value=item["sheet"])
+        ws.cell(row=row, column=3, value="%s %s" % (item["top"].get("account_name") or "", spec_for(item["key"])["desc"]))
+        ws.cell(row=row, column=4, value="已生成")
         _border_row(ws, row, 4)
         row += 1
     ws.freeze_panes = "A5"
@@ -226,103 +285,195 @@ def _col(ws, row: int, column: int, value: Any):
     return cell
 
 
-def _build_audit(ws, data: WorkbookData, enabled: set) -> None:
-    _title(ws, "科目审定表（末级科目）", data, 13)
-    headers = ["序号", "科目编码", "科目名称", "级次", "期初余额\n(借−贷)", "本期借方", "本期贷方",
-               "期末未审数\n(借−贷)", "调整借方", "调整贷方", "期末审定数", "审计说明", "审计结论"]
-    _header(ws, 5, headers, [6, 16, 24, 6, 15, 14, 14, 15, 12, 12, 15, 36, 16])
-    leaf_rows = leaves(data)
-    row = 6
-    for number, item in enumerate(leaf_rows, start=1):
+def _leaf_amounts(leaf: dict, data: WorkbookData, prior: dict):
+    """返回 (上期数, 本期未审数)。损益类用发生额，其余用余额。上期没数据返回 None。"""
+    code = str(leaf.get("account_code", ""))
+    if is_income(code):
+        current = to_decimal(leaf.get("debit")) - to_decimal(leaf.get("credit"))
+        prior_row = prior.get(code)
+        prior_net = (to_decimal(prior_row.get("debit")) - to_decimal(prior_row.get("credit"))) if prior_row else None
+        return prior_net, current
+    opening = to_decimal(leaf.get("opening_debit")) - to_decimal(leaf.get("opening_credit"))
+    ending = to_decimal(leaf.get("ending_debit")) - to_decimal(leaf.get("ending_credit"))
+    return opening, ending
+
+
+def _build_program(ws, data: WorkbookData, enabled: set, ctx: dict) -> None:
+    """实质性程序表（按科目）。"""
+    top = ctx["top"]
+    name = top.get("account_name") or top.get("account_code")
+    ws.sheet_view.showGridLines = False
+    ws["A1"] = "%s 实质性程序表" % name
+    ws["A1"].font = TITLE_FONT
+    ws.cell(row=2, column=1,
+            value="被审计单位：%s    会计期间：%s    索引号：%s    报表项目：%s"
+            % (data.company, "、".join(data.periods), ctx["index"], CATEGORY_NAMES.get(ctx["category"], ""))).font = SUB_FONT
+    ws.cell(row=4, column=1, value="一、本循环涉及的报表账户").font = Font(bold=True)
+    ws.cell(row=5, column=1, value=name).font = Font(bold=True)
+    kids = leaves_of(data, str(top.get("account_code", "")))
+    if kids:
+        ws.cell(row=6, column=1,
+                value="末级科目：" + "、".join("%s %s" % (k.get("account_code"), k.get("account_name")) for k in kids)).font = SUB_FONT
+    ws.cell(row=8, column=1, value="二、审计目标（财务报表认定）").font = Font(bold=True)
+    ws.cell(row=9, column=1,
+            value="对与本项目相关的认定（发生/存在、完整性、准确性、截止、分类、列报）获取充分、适当的审计证据。").font = SUB_FONT
+    ws.cell(row=11, column=1, value="三、审计程序").font = Font(bold=True)
+    programs = [
+        "获取或编制 %s 明细表，与总账、报表核对一致" % name,
+        "实施分析性程序：本期较上期（或较期初）变动的合理性分析",
+        "抽查记账凭证，核对原始凭证与记账凭证是否一致、审批是否齐全",
+        "实施截止测试，检查临近资产负债表日的业务是否计入正确期间",
+        "检查期后事项，评价其对期末 %s 的影响" % name,
+        "与相关科目 / 报表项目勾稽（如应付职工薪酬、折旧、摊销等）",
+    ]
+    headers = ["序号", "审计程序", "执行人", "执行日期", "工作底稿索引"]
+    _header(ws, 13, headers, [6, 80, 12, 12, 14])
+    row = 14
+    for number, prog in enumerate(programs, start=1):
         ws.cell(row=row, column=1, value=number)
-        ws.cell(row=row, column=2, value=item.get("account_code", ""))
-        ws.cell(row=row, column=3, value=item.get("account_name", ""))
-        ws.cell(row=row, column=4, value=int(item.get("level") or 0))
-        opening = to_decimal(item.get("opening_debit")) - to_decimal(item.get("opening_credit"))
-        ending = to_decimal(item.get("ending_debit")) - to_decimal(item.get("ending_credit"))
-        for column, value in ((5, opening), (6, to_decimal(item.get("debit"))),
-                              (7, to_decimal(item.get("credit"))), (8, ending),
-                              (9, Decimal("0")), (10, Decimal("0"))):
-            cell = ws.cell(row=row, column=column, value=value)
-            _money(cell)
-        ws.cell(row=row, column=11, value="=ROUND(H%d+I%d-J%d,2)" % (row, row, row))
-        _money(ws.cell(row=row, column=11))
+        ws.cell(row=row, column=2, value=prog)
+        _border_row(ws, row, 5)
+        row += 1
+    ws.cell(row=row + 1, column=1, value="审计结论（由审计人员填写）：").font = Font(bold=True)
+
+
+def _build_account_audit(ws, data: WorkbookData, enabled: set, ctx: dict) -> None:
+    """审定表（按科目）：上期/本期 × 未审/账项调整/重分类/审定 + 变动额/率。"""
+    top = ctx["top"]
+    name = top.get("account_name") or top.get("account_code")
+    _title(ws, "%s 审定表" % name, data, 12)
+    ws.cell(row=3, column=1,
+            value="索引号：%s · 报表项目：%s" % (ctx["index"], CATEGORY_NAMES.get(ctx["category"], ""))).font = SUB_FONT
+    headers = ["项目", "上期数\n(未审)", "账项调整", "重分类调整", "上期审定数",
+               "本期未审数", "账项调整", "重分类调整", "本期审定数", "变动额", "变动率", "原因分析"]
+    _header(ws, 5, headers, [22, 14, 12, 12, 14, 14, 12, 12, 14, 14, 12, 26])
+    kids = leaves_of(data, str(top.get("account_code", "")))
+    prior = prior_lookup(data)
+    row = 6
+    for kid in kids:
+        prior_net, current = _leaf_amounts(kid, data, prior)
+        ws.cell(row=row, column=1, value=kid.get("account_name") or kid.get("account_code"))
+        ws.cell(row=row, column=2, value=(prior_net if prior_net is not None else ""))
+        _money(ws.cell(row=row, column=2))
+        _money(ws.cell(row=row, column=3))  # 上期账项调整（待填）
+        _money(ws.cell(row=row, column=4))  # 上期重分类调整（待填）
+        if prior_net is not None:
+            ws.cell(row=row, column=5, value="=ROUND(B%d+C%d+D%d,2)" % (row, row, row))
+        _money(ws.cell(row=row, column=5))
+        ws.cell(row=row, column=6, value=current)
+        _money(ws.cell(row=row, column=6))
+        _money(ws.cell(row=row, column=7))  # 本期账项调整（待填）
+        _money(ws.cell(row=row, column=8))  # 本期重分类调整（待填）
+        ws.cell(row=row, column=9, value="=ROUND(F%d+G%d+H%d,2)" % (row, row, row))
+        _money(ws.cell(row=row, column=9))
+        if prior_net is not None:
+            ws.cell(row=row, column=10, value="=ROUND(I%d-E%d,2)" % (row, row))
+            ws.cell(row=row, column=11,
+                    value='=IF(AND(E%d=0,I%d=0),0,IF(AND(E%d=0,I%d>0),1,J%d/E%d))' % (row, row, row, row, row, row))
+        _money(ws.cell(row=row, column=10))
         ws.cell(row=row, column=12, value="")
-        ws.cell(row=row, column=13, value="")
-        ws.cell(row=row, column=13).alignment = CENTER
-        _border_row(ws, row, 13)
+        _border_row(ws, row, 12)
         row += 1
     last = row - 1
-    if leaf_rows:
-        dv = DataValidation(type="list", formula1='"无异常,需调整,存疑,无法执行程序"', allow_blank=True)
-        ws.add_data_validation(dv)
-        dv.add("M6:M%d" % last)
     total_row = row
-    ws.cell(row=total_row, column=3, value="合计").font = Font(bold=True)
-    for column in (5, 6, 7, 8):
-        letter = ws.cell(row=total_row, column=column).column_letter
-        cell = ws.cell(row=total_row, column=column, value="=SUM(%s6:%s%d)" % (letter, letter, last))
+    ws.cell(row=total_row, column=1, value="合计").font = Font(bold=True)
+    for col in (2, 5, 6, 9, 10):
+        letter = ws.cell(row=total_row, column=col).column_letter
+        cell = ws.cell(row=total_row, column=col, value="=SUM(%s6:%s%d)" % (letter, letter, last))
         _money(cell)
-    for column in range(1, 14):
-        ws.cell(row=total_row, column=column).fill = TOTAL_FILL
-        ws.cell(row=total_row, column=column).border = BORDER
+    for col in range(1, 13):
+        ws.cell(row=total_row, column=col).fill = TOTAL_FILL
+        ws.cell(row=total_row, column=col).border = BORDER
     ws.freeze_panes = "A6"
-    if leaf_rows:
-        ws.auto_filter.ref = "A5:M%d" % last
     ws.cell(row=total_row + 2, column=1,
-            value="余额方向：期初 / 期末为「借−贷」净额——正数=借方余额，负数=贷方余额。"
-                  "「期末审定数 = 期末未审数 + 调整借方 − 调整贷方」。"
-                  "审计说明与审计结论由审计人员填写。").font = SUB_FONT
+            value="损益类：未审数 = 本期发生额（借−贷净额，费用为正、收入为负）；"
+                  "资产/负债/权益类：未审数 = 期末余额（借−贷净额，正=借方、负=贷方）。"
+                  "账项调整 / 重分类调整由审计人员填写；审定数、变动额、变动率自动计算。").font = SUB_FONT
 
 
-def _build_detail(ws, data: WorkbookData, enabled: set) -> None:
-    _title(ws, "二级科目明细表", data, 16)
-    aux_keys: List[str] = []
-    for entry in data.entries:
-        for key in (entry.get("aux") or {}):
-            if key not in aux_keys:
-                aux_keys.append(key)
-    headers = ["序号", "分录ID", "科目编码", "科目名称", "期间", "日期", "凭证号", "行",
-               "摘要", "借方", "贷方"] + aux_keys + ["源行"]
-    _header(ws, 5, headers, [6, 12, 16, 24, 10, 12, 12, 5, 30, 14, 14] + [14] * len(aux_keys) + [8])
-    rows_set = sorted(
-        data.entries,
-        key=lambda item: (item.get("period", ""), item.get("account_code", ""),
-                          item.get("date", ""), item.get("voucher", ""), item.get("line", 0)),
-    )
+def _build_account_detail(ws, data: WorkbookData, enabled: set, ctx: dict) -> None:
+    top = ctx["top"]
+    name = top.get("account_name") or top.get("account_code")
+    kids = leaves_of(data, str(top.get("account_code", "")))
+    if is_income(top.get("account_code", "")):
+        _build_income_detail(ws, data, ctx, name, kids)
+    else:
+        _build_balance_detail(ws, data, ctx, name, kids)
+
+
+def _build_income_detail(ws, data: WorkbookData, ctx: dict, name: str, kids: List[dict]) -> None:
+    """损益类明细表：按 1–12 月发生额 + 调整 + 审定 + 占比。"""
+    _title(ws, "%s 明细表" % name, data, 18)
+    ws.cell(row=3, column=1, value="索引号：%s · 发生额按 1–12 月（借−贷净额）" % ctx["index"]).font = SUB_FONT
+    month_headers = ["%d月" % m for m in range(1, 13)]
+    headers = ["项目"] + month_headers + ["本期未审合计", "账项调整", "重分类调整", "本期审定", "占比"]
+    widths = [22] + [9] * 12 + [14, 12, 12, 14, 9]
+    _header(ws, 5, headers, widths)
     row = 6
-    for number, entry in enumerate(rows_set, start=1):
-        ws.cell(row=row, column=1, value=number)
-        ws.cell(row=row, column=2, value=entry.get("entry_id", ""))
-        ws.cell(row=row, column=3, value=entry.get("account_code", ""))
-        ws.cell(row=row, column=4, value=entry.get("account_name", ""))
-        ws.cell(row=row, column=5, value=entry.get("period", ""))
-        ws.cell(row=row, column=6, value=entry.get("date", ""))
-        ws.cell(row=row, column=7, value=entry.get("voucher", ""))
-        ws.cell(row=row, column=8, value=int(entry.get("line") or 0))
-        ws.cell(row=row, column=9, value=entry.get("summary", ""))
-        cell = ws.cell(row=row, column=10, value=to_decimal(entry.get("debit")))
-        _money(cell)
-        cell = ws.cell(row=row, column=11, value=to_decimal(entry.get("credit")))
-        _money(cell)
-        for offset, key in enumerate(aux_keys, start=12):
-            ws.cell(row=row, column=offset, value=(entry.get("aux") or {}).get(key, ""))
-        ws.cell(row=row, column=12 + len(aux_keys), value=int(entry.get("src_row") or 0))
-        _border_row(ws, row, 12 + len(aux_keys))
+    for kid in kids:
+        code = str(kid.get("account_code", ""))
+        monthly = monthly_net(data, code)
+        ws.cell(row=row, column=1, value=kid.get("account_name") or code)
+        for m in range(1, 13):
+            cell = ws.cell(row=row, column=1 + m, value=monthly[m])
+            _money(cell)
+        ws.cell(row=row, column=14, value="=SUM(B%d:M%d)" % (row, row))  # N 本期未审合计
+        _money(ws.cell(row=row, column=14))
+        _money(ws.cell(row=row, column=15))  # O 账项调整（待填）
+        _money(ws.cell(row=row, column=16))  # P 重分类调整（待填）
+        ws.cell(row=row, column=17, value="=ROUND(N%d+O%d+P%d,2)" % (row, row, row))  # Q 本期审定
+        _money(ws.cell(row=row, column=17))
+        _border_row(ws, row, 18)
         row += 1
     last = row - 1
-    WS_TOTAL = row
-    ws.cell(row=WS_TOTAL, column=9, value="合计").font = Font(bold=True)
-    for column in (10, 11):
-        letter = ws.cell(row=WS_TOTAL, column=column).column_letter
-        cell = ws.cell(row=WS_TOTAL, column=column, value="=SUM(%s6:%s%d)" % (letter, letter, last))
+    total_row = row
+    ws.cell(row=total_row, column=1, value="合计").font = Font(bold=True)
+    for col in range(2, 18):
+        letter = ws.cell(row=total_row, column=col).column_letter
+        cell = ws.cell(row=total_row, column=col, value="=SUM(%s6:%s%d)" % (letter, letter, last))
         _money(cell)
-    for column in range(1, 13 + len(aux_keys)):
-        ws.cell(row=WS_TOTAL, column=column).fill = TOTAL_FILL
-        ws.cell(row=WS_TOTAL, column=column).border = BORDER
-    ws.freeze_panes = "A6"
-    if rows_set:
-        ws.auto_filter.ref = "A5:%s%d" % (ws.cell(row=5, column=12 + len(aux_keys)).column_letter, last)
+    for col in range(1, 19):
+        ws.cell(row=total_row, column=col).fill = TOTAL_FILL
+        ws.cell(row=total_row, column=col).border = BORDER
+    # 占比（R 列）：本期审定 / 合计
+    for r in range(6, total_row):
+        ws.cell(row=r, column=18,
+                value='=IF($Q$%d=0,0,Q%d/$Q$%d)' % (total_row, r, total_row))
+        ws.cell(row=r, column=18).number_format = "0.00%"
+    ws.freeze_panes = "B6"
+
+
+def _build_balance_detail(ws, data: WorkbookData, ctx: dict, name: str, kids: List[dict]) -> None:
+    """资产/负债/权益类明细表：期初 + 本期发生 + 期末 + 调整 + 审定。"""
+    _title(ws, "%s 明细表" % name, data, 10)
+    ws.cell(row=3, column=1, value="索引号：%s · 余额为借−贷净额（正=借方、负=贷方）" % ctx["index"]).font = SUB_FONT
+    headers = ["项目", "期初余额", "本期借方", "本期贷方", "期末余额", "账项调整", "重分类调整", "审定数"]
+    _header(ws, 5, headers, [22, 14, 14, 14, 14, 12, 12, 14])
+    row = 6
+    for kid in kids:
+        opening = to_decimal(kid.get("opening_debit")) - to_decimal(kid.get("opening_credit"))
+        ending = to_decimal(kid.get("ending_debit")) - to_decimal(kid.get("ending_credit"))
+        ws.cell(row=row, column=1, value=kid.get("account_name") or kid.get("account_code"))
+        for col, value in ((2, opening), (3, to_decimal(kid.get("debit"))), (4, to_decimal(kid.get("credit"))), (5, ending)):
+            cell = ws.cell(row=row, column=col, value=value)
+            _money(cell)
+        _money(ws.cell(row=row, column=6))  # 账项调整（待填）
+        _money(ws.cell(row=row, column=7))  # 重分类调整（待填）
+        ws.cell(row=row, column=8, value="=ROUND(E%d+F%d+G%d,2)" % (row, row, row))  # 审定数
+        _money(ws.cell(row=row, column=8))
+        _border_row(ws, row, 8)
+        row += 1
+    last = row - 1
+    total_row = row
+    ws.cell(row=total_row, column=1, value="合计").font = Font(bold=True)
+    for col in (2, 3, 4, 5, 8):
+        letter = ws.cell(row=total_row, column=col).column_letter
+        cell = ws.cell(row=total_row, column=col, value="=SUM(%s6:%s%d)" % (letter, letter, last))
+        _money(cell)
+    for col in range(1, 9):
+        ws.cell(row=total_row, column=col).fill = TOTAL_FILL
+        ws.cell(row=total_row, column=col).border = BORDER
+    ws.freeze_panes = "B6"
 
 
 def _build_recon(ws, data: WorkbookData, enabled: set) -> None:
@@ -487,7 +638,7 @@ def _build_review(ws, data: WorkbookData, enabled: set) -> None:
             sum(1 for i in data.issues if i.get("severity") == "info"))),
         ("审计调整分录", "待审计人员填写（03_审计调整）"),
         ("未更正错报", "待审计人员填写（04_未更正错报）"),
-        ("抽凭检查", "待审计人员执行（08_抽凭检查表）"),
+        ("抽凭检查", "待审计人员执行（06_抽凭检查表）"),
     ]
     row = 9
     for name, result in checks:
@@ -510,25 +661,27 @@ def _build_notes(ws, data: WorkbookData, enabled: set) -> None:
         "输入：",
         "  · ledger-standard 的输出（standard_entries / subject_summary / issues）",
         "  · balance-standard 的输出（balances / issues / reconcile）",
+        "  · 上期 balance-standard 的输出（可选，--balance-prior-out；填损益类审定表的上期数）",
         "",
         "本工作簿启用的部分：%s" % "、".join(enabled),
         "未启用的部分：%s" % ("、".join(key for key in SECTION_KEYS if key not in enabled) or "（无）"),
         "",
         "数字怎么来的：",
-        "  · 试算平衡表、科目审定表  <— 科目余额表（期初、本期借/贷、期末）",
-        "  · 二级明细表             <— 序时账标准分录",
-        "  · 账表勾稽               <— balance-standard --ledger-out 的对账结果",
-        "  · 问题清单               <— ledger-standard / balance-standard 的 issues.json",
+        "  · 试算平衡表           <— 科目余额表（期初、本期借/贷、期末，按末级科目）",
+        "  · 各科目 审定表/明细表  <— 科目余额表 + 序时账（损益类按 1–12 月发生额）",
+        "  · 各科目 实质性程序表   <— 标准程序清单（待执行、待签字）",
+        "  · 账表勾稽             <— balance-standard --ledger-out 的对账结果",
+        "  · 问题清单             <— ledger-standard / balance-standard 的 issues.json",
         "",
         "边界：",
         "  · 数字来自被审计单位提供的序时账和科目余额表，未经审计。",
         "  · 借贷平衡、试算平衡、断号只能证明内部一致，不能证明总体完整。",
-        "  · 审计说明、审计结论、审计调整、抽凭检查等留白，由审计人员填写。",
+        "  · 账项调整 / 重分类调整、审计结论、抽凭检查等留白，由审计人员填写。",
         "  · 本工具不替代审计判断。",
         "",
         "重新生成 / 只选部分：",
         "  worksheet-builder --ledger-out ledger-out --balance-out balance-out --out 底稿.xlsx \\",
-        "      --include cover,toc,trial,audit,detail,issues,review,notes",
+        "      --include cover,toc,trial,program,audit,detail,issues,review,notes",
         "  也可以在 Excel 里直接隐藏工作表。",
     ]
     for offset, line in enumerate(lines, start=2):
@@ -541,8 +694,9 @@ _BUILDERS = {
     "trial": _build_trial,
     "adjust": _build_adjust,
     "misstatement": _build_misstatement,
-    "audit": _build_audit,
-    "detail": _build_detail,
+    "program": _build_program,
+    "audit": _build_account_audit,
+    "detail": _build_account_detail,
     "recon": _build_recon,
     "sample": _build_sample,
     "issues": _build_issues,
@@ -552,7 +706,10 @@ _BUILDERS = {
 
 
 def build_workbook(data: WorkbookData, enabled: Sequence[str] | None = None) -> Workbook:
-    """只生成 enabled 里的 section。默认全部（事无巨细）。"""
+    """只生成 enabled 里的 section。默认全部（事无巨细）。
+
+    全局 section 一张 sheet；program / audit / detail 按一级科目展开成多张 sheet。
+    """
     selected = list(enabled) if enabled is not None else default_sections()
     unknown = [key for key in selected if key not in _BUILDERS]
     if unknown:
@@ -561,20 +718,37 @@ def build_workbook(data: WorkbookData, enabled: Sequence[str] | None = None) -> 
 
     workbook = Workbook()
     workbook.remove(workbook.active)
-    for spec in SECTION_SPECS:
+
+    # 1. 全局 sheet；科目 sheet 插在 trial 之后、adjust 之前（核心底稿在中间）
+    account_emitted = False
+    for spec in GLOBAL_SECTION_SPECS:
+        if not account_emitted and spec["key"] == "adjust":
+            for item in account_sheets(data, enabled_set):
+                ws = workbook.create_sheet(item["sheet"])
+                _BUILDERS[item["key"]](ws, data, enabled_set, item)
+            account_emitted = True
         if spec["key"] not in enabled_set:
             continue
         ws = workbook.create_sheet(spec["sheet"])
         _BUILDERS[spec["key"]](ws, data, enabled_set)
+
     workbook.properties.title = "审计工作底稿 - %s" % data.company
     workbook.properties.creator = "Open Audit Kit / worksheet-builder"
     return workbook
 
 
-def section_manifest(enabled: Sequence[str]) -> list:
+def section_manifest(data: WorkbookData, enabled: Sequence[str]) -> list:
     enabled_set = set(enabled)
-    return [
+    manifest = [
         {"key": spec["key"], "index": spec["index"], "sheet": spec["sheet"],
          "title": spec["title"], "enabled": spec["key"] in enabled_set}
-        for spec in SECTION_SPECS
+        for spec in GLOBAL_SECTION_SPECS
     ]
+    for item in account_sheets(data, enabled_set):
+        manifest.append({
+            "key": item["key"], "index": item["index"], "sheet": item["sheet"],
+            "title": "%s %s" % (item["top"].get("account_name") or item["top"].get("account_code"),
+                                spec_for(item["key"])["title"]),
+            "enabled": True,
+        })
+    return manifest

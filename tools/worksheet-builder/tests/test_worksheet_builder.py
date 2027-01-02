@@ -119,14 +119,19 @@ def make_data():
 class BuildTest(unittest.TestCase):
     def test_default_all_sections(self):
         workbook = build_workbook(make_data())
-        self.assertEqual(len(workbook.sheetnames), 12)
+        self.assertEqual(len(workbook.sheetnames), 31)  # 10 全局 + 7 科目 × 3
         self.assertEqual(workbook.sheetnames[0], "00_封面")
-        self.assertEqual(workbook.sheetnames[-1], "11_使用说明")
+        self.assertEqual(workbook.sheetnames[-1], "09_使用说明")
         self.assertEqual(set(default_sections()), set(SECTION_KEYS))
+        self.assertIn("H02_管理费用_审定表", workbook.sheetnames)
+        self.assertIn("H02_管理费用_明细表", workbook.sheetnames)
+        self.assertIn("E01_库存现金_程序表", workbook.sheetnames)
 
     def test_subset_sections(self):
         workbook = build_workbook(make_data(), ["cover", "audit"])
-        self.assertEqual(workbook.sheetnames, ["00_封面", "05_科目审定表"])
+        self.assertEqual(workbook.sheetnames[0], "00_封面")
+        self.assertEqual(len(workbook.sheetnames), 1 + 7)  # 封面 + 7 张审定表
+        self.assertTrue(all(s.endswith("_审定表") for s in workbook.sheetnames[1:]))
 
     def test_unknown_section(self):
         with self.assertRaises(KeyError):
@@ -141,27 +146,59 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(ws["K6"].value, "=ROUND(I6-J6-(E6-F6+G6-H6),2)")
         self.assertEqual(ws["C14"].value, "合计（末级科目）")
         self.assertTrue(str(ws["E14"].value).startswith("=SUM("))
-        # 660201 应该在审定表里出现
-        audit = wb["05_科目审定表"]
-        codes = [audit.cell(row=r, column=2).value for r in range(6, 14)]
-        self.assertIn("660201", codes)
-        audit_row = 6 + codes.index("660201")
-        self.assertEqual(audit.cell(row=audit_row, column=4).value, 2)
-        self.assertEqual(float(audit.cell(row=audit_row, column=5).value), 0.0)
-        self.assertTrue(str(audit.cell(row=audit_row, column=11).value).startswith("=ROUND("))
 
-    def test_detail_has_aux_columns(self):
+    def test_account_audit_sheet(self):
         wb = build_workbook(make_data())
-        ws = wb["06_二级明细表"]
-        headers = [ws.cell(row=5, column=c).value for c in range(1, 20) if ws.cell(row=5, column=c).value]
-        self.assertIn("往来单位", headers)
-        self.assertIn("部门", headers)
-        self.assertIn("源行", headers)
-        self.assertIn("E000001", [ws.cell(row=r, column=2).value for r in range(6, 10)])
+        audit = wb["H02_管理费用_审定表"]
+        names = [audit.cell(row=r, column=1).value for r in range(6, 9)]
+        self.assertIn("管理费用—办公费", names)
+        row = 6 + names.index("管理费用—办公费")
+        # 损益类：本期未审数 = 借方 − 贷方（列 F）
+        self.assertEqual(float(audit.cell(row=row, column=6).value), 12000.0)
+        self.assertEqual(audit.cell(row=row, column=9).value, "=ROUND(F%d+G%d+H%d,2)" % (row, row, row))
+
+    def test_balance_audit_uses_ending_balance(self):
+        wb = build_workbook(make_data())
+        audit = wb["E02_银行存款_审定表"]
+        # 银行存款是末级一级科目，只有一行：本期未审数 = 期末余额（借−贷）
+        self.assertEqual(float(audit.cell(row=6, column=6).value), 120000.0)
+
+    def test_income_detail_monthly(self):
+        wb = build_workbook(make_data())
+        ws = wb["H02_管理费用_明细表"]
+        self.assertEqual(ws["A6"].value, "管理费用—办公费")
+        self.assertEqual(ws["A7"].value, "管理费用—差旅费")
+        # 7 月 = 第 8 列（A 项目，B–M 1–12 月）
+        self.assertEqual(float(ws["H6"].value), 12000.0)
+        self.assertEqual(float(ws["H7"].value), 8000.0)
+        headers = [ws.cell(row=5, column=c).value for c in range(1, 19) if ws.cell(row=5, column=c).value]
+        self.assertIn("本期未审合计", headers)
+        self.assertIn("账项调整", headers)
+
+    def test_balance_detail_sheet(self):
+        wb = build_workbook(make_data())
+        ws = wb["E02_银行存款_明细表"]
+        self.assertEqual(ws["A6"].value, "银行存款")
+        self.assertEqual(float(ws["B6"].value), 100000.0)  # 期初
+        self.assertEqual(float(ws["E6"].value), 120000.0)  # 期末
+
+    def test_prior_income_comparison(self):
+        data = make_data()
+        data.prior_balances = [
+            {"account_code": "6001", "debit": "0.00", "credit": "30000.00"},
+            {"account_code": "660201", "debit": "10000.00", "credit": "0.00"},
+            {"account_code": "660202", "debit": "5000.00", "credit": "0.00"},
+        ]
+        wb = build_workbook(data)
+        audit = wb["H02_管理费用_审定表"]
+        # 办公费上期数（列 B）= 10000
+        self.assertEqual(float(audit.cell(row=6, column=2).value), 10000.0)
+        # 变动额（列 J）= 本期审定 − 上期审定 = 12000 − 10000
+        self.assertEqual(audit.cell(row=6, column=10).value, "=ROUND(I6-E6,2)")
 
     def test_issues_sheet(self):
         wb = build_workbook(make_data())
-        ws = wb["09_问题清单"]
+        ws = wb["07_问题清单"]
         headers = [ws.cell(row=5, column=c).value for c in range(1, 14)]
         self.assertEqual(headers[2], "级别")
         self.assertEqual(ws["C6"].value, "高")  # high 排前面
@@ -169,7 +206,7 @@ class BuildTest(unittest.TestCase):
 
     def test_recon_sheet(self):
         wb = build_workbook(make_data())
-        ws = wb["07_账表勾稽"]
+        ws = wb["05_账表勾稽"]
         self.assertEqual(ws["J6"].value, "不一致")  # 问题状态排前面
         self.assertEqual(ws["J7"].value, "一致")
 
@@ -177,14 +214,15 @@ class BuildTest(unittest.TestCase):
         data = make_data()
         data.reconcile = []
         wb = build_workbook(data)
-        self.assertIn("未提供对账数据", wb["07_账表勾稽"]["A5"].value)
+        self.assertIn("未提供对账数据", wb["05_账表勾稽"]["A5"].value)
 
     def test_save_and_reload(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "out.xlsx"
             build_workbook(make_data()).save(path)
             loaded = load_workbook(path)
-            self.assertIn("09_问题清单", loaded.sheetnames)
+            self.assertIn("07_问题清单", loaded.sheetnames)
+            self.assertIn("H02_管理费用_审定表", loaded.sheetnames)
             self.assertEqual(loaded["00_封面"]["A1"].value, "审计工作底稿")
 
 
@@ -271,9 +309,9 @@ class CliTest(unittest.TestCase):
             self.assertTrue(out.exists())
             self.assertTrue((root / "底稿.manifest.json").exists())
             wb = load_workbook(out)
-            self.assertEqual(len(wb.sheetnames), 12)
+            self.assertEqual(len(wb.sheetnames), 31)
             manifest = json.loads((root / "底稿.manifest.json").read_text(encoding="utf-8"))
-            self.assertEqual(len(manifest["sections"]), 12)
+            self.assertEqual(len(manifest["sections"]), 31)
 
     def test_exclude(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -287,8 +325,8 @@ class CliTest(unittest.TestCase):
             self.assertEqual(code, 0)
             wb = load_workbook(out)
             self.assertNotIn("03_审计调整", wb.sheetnames)
-            self.assertNotIn("08_抽凭检查表", wb.sheetnames)
-            self.assertEqual(len(wb.sheetnames), 9)
+            self.assertNotIn("06_抽凭检查表", wb.sheetnames)
+            self.assertEqual(len(wb.sheetnames), 28)
 
     def test_unknown_section(self):
         with tempfile.TemporaryDirectory() as tmp:

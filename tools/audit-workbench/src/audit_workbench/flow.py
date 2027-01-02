@@ -356,7 +356,7 @@ def run_flow(
         status["state"] = "built"
         status["outputs"]["workbook"] = "audit-workbook.xlsx"
         status["next_actions"] = [
-            "打开 audit-workbook.xlsx，人复核；先看 09_问题清单 / 10_复核记录",
+            "打开 audit-workbook.xlsx，人复核；先看 07_问题清单 / 08_复核记录",
             "有 %d 条中/低问题需要人确认（见下面的需确认列表）" % len(warnings)
             if warnings else "没有 high 问题；仍然需要人复核并签字（这只代表「未发现机械不一致」）",
         ]

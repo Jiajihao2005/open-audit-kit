@@ -1,84 +1,229 @@
 {
   "tool": "worksheet-builder",
   "version": "0.1.0",
-  "generated_at": "2026-12-31T11:43:45",
+  "generated_at": "2027-01-02T10:19:25",
   "company": "示例科技有限公司",
   "periods": [
     "2026-07"
   ],
-  "output_file": "ex-audit.xlsx",
+  "output_file": "audit-workbook.example.xlsx",
   "sections": [
     {
       "key": "cover",
       "index": "00",
       "sheet": "00_封面",
-      "title": "封面"
+      "title": "封面",
+      "enabled": true
     },
     {
       "key": "toc",
       "index": "01",
       "sheet": "01_目录",
-      "title": "目录与索引"
+      "title": "目录与索引",
+      "enabled": true
     },
     {
       "key": "trial",
       "index": "02",
       "sheet": "02_试算平衡表",
-      "title": "试算平衡表"
+      "title": "试算平衡表",
+      "enabled": true
     },
     {
       "key": "adjust",
       "index": "03",
       "sheet": "03_审计调整",
-      "title": "审计调整分录汇总"
+      "title": "审计调整分录汇总",
+      "enabled": true
     },
     {
       "key": "misstatement",
       "index": "04",
       "sheet": "04_未更正错报",
-      "title": "未更正错报汇总"
-    },
-    {
-      "key": "audit",
-      "index": "05",
-      "sheet": "05_科目审定表",
-      "title": "科目审定表"
-    },
-    {
-      "key": "detail",
-      "index": "06",
-      "sheet": "06_二级明细表",
-      "title": "二级科目明细表"
+      "title": "未更正错报汇总",
+      "enabled": true
     },
     {
       "key": "recon",
-      "index": "07",
-      "sheet": "07_账表勾稽",
-      "title": "账表勾稽"
+      "index": "05",
+      "sheet": "05_账表勾稽",
+      "title": "账表勾稽",
+      "enabled": true
     },
     {
       "key": "sample",
-      "index": "08",
-      "sheet": "08_抽凭检查表",
-      "title": "抽凭检查表"
+      "index": "06",
+      "sheet": "06_抽凭检查表",
+      "title": "抽凭检查表",
+      "enabled": true
     },
     {
       "key": "issues",
-      "index": "09",
-      "sheet": "09_问题清单",
-      "title": "问题清单"
+      "index": "07",
+      "sheet": "07_问题清单",
+      "title": "问题清单",
+      "enabled": true
     },
     {
       "key": "review",
-      "index": "10",
-      "sheet": "10_复核记录",
-      "title": "复核记录"
+      "index": "08",
+      "sheet": "08_复核记录",
+      "title": "复核记录",
+      "enabled": true
     },
     {
       "key": "notes",
-      "index": "11",
-      "sheet": "11_使用说明",
-      "title": "使用说明"
+      "index": "09",
+      "sheet": "09_使用说明",
+      "title": "使用说明",
+      "enabled": true
+    },
+    {
+      "key": "program",
+      "index": "E01",
+      "sheet": "E01_库存现金_程序表",
+      "title": "库存现金 程序表",
+      "enabled": true
+    },
+    {
+      "key": "audit",
+      "index": "E01",
+      "sheet": "E01_库存现金_审定表",
+      "title": "库存现金 审定表",
+      "enabled": true
+    },
+    {
+      "key": "detail",
+      "index": "E01",
+      "sheet": "E01_库存现金_明细表",
+      "title": "库存现金 明细表",
+      "enabled": true
+    },
+    {
+      "key": "program",
+      "index": "E02",
+      "sheet": "E02_银行存款_程序表",
+      "title": "银行存款 程序表",
+      "enabled": true
+    },
+    {
+      "key": "audit",
+      "index": "E02",
+      "sheet": "E02_银行存款_审定表",
+      "title": "银行存款 审定表",
+      "enabled": true
+    },
+    {
+      "key": "detail",
+      "index": "E02",
+      "sheet": "E02_银行存款_明细表",
+      "title": "银行存款 明细表",
+      "enabled": true
+    },
+    {
+      "key": "program",
+      "index": "E03",
+      "sheet": "E03_应收账款_程序表",
+      "title": "应收账款 程序表",
+      "enabled": true
+    },
+    {
+      "key": "audit",
+      "index": "E03",
+      "sheet": "E03_应收账款_审定表",
+      "title": "应收账款 审定表",
+      "enabled": true
+    },
+    {
+      "key": "detail",
+      "index": "E03",
+      "sheet": "E03_应收账款_明细表",
+      "title": "应收账款 明细表",
+      "enabled": true
+    },
+    {
+      "key": "program",
+      "index": "F01",
+      "sheet": "F01_预收账款_程序表",
+      "title": "预收账款 程序表",
+      "enabled": true
+    },
+    {
+      "key": "audit",
+      "index": "F01",
+      "sheet": "F01_预收账款_审定表",
+      "title": "预收账款 审定表",
+      "enabled": true
+    },
+    {
+      "key": "detail",
+      "index": "F01",
+      "sheet": "F01_预收账款_明细表",
+      "title": "预收账款 明细表",
+      "enabled": true
+    },
+    {
+      "key": "program",
+      "index": "G01",
+      "sheet": "G01_实收资本_程序表",
+      "title": "实收资本 程序表",
+      "enabled": true
+    },
+    {
+      "key": "audit",
+      "index": "G01",
+      "sheet": "G01_实收资本_审定表",
+      "title": "实收资本 审定表",
+      "enabled": true
+    },
+    {
+      "key": "detail",
+      "index": "G01",
+      "sheet": "G01_实收资本_明细表",
+      "title": "实收资本 明细表",
+      "enabled": true
+    },
+    {
+      "key": "program",
+      "index": "H01",
+      "sheet": "H01_主营业务收入_程序表",
+      "title": "主营业务收入 程序表",
+      "enabled": true
+    },
+    {
+      "key": "audit",
+      "index": "H01",
+      "sheet": "H01_主营业务收入_审定表",
+      "title": "主营业务收入 审定表",
+      "enabled": true
+    },
+    {
+      "key": "detail",
+      "index": "H01",
+      "sheet": "H01_主营业务收入_明细表",
+      "title": "主营业务收入 明细表",
+      "enabled": true
+    },
+    {
+      "key": "program",
+      "index": "H02",
+      "sheet": "H02_管理费用_程序表",
+      "title": "管理费用 程序表",
+      "enabled": true
+    },
+    {
+      "key": "audit",
+      "index": "H02",
+      "sheet": "H02_管理费用_审定表",
+      "title": "管理费用 审定表",
+      "enabled": true
+    },
+    {
+      "key": "detail",
+      "index": "H02",
+      "sheet": "H02_管理费用_明细表",
+      "title": "管理费用 明细表",
+      "enabled": true
     }
   ],
   "stats": {

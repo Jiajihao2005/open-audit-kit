@@ -9,7 +9,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import List, Optional, Sequence
 
-from .build import SECTION_KEYS, SECTION_SPECS, build_workbook, default_sections
+from .build import (
+    ACCOUNT_SECTION_SPECS,
+    GLOBAL_SECTION_SPECS,
+    SECTION_KEYS,
+    build_workbook,
+    default_sections,
+    section_manifest,
+)
 from .data import load_data
 
 
@@ -20,10 +27,12 @@ def _split_keys(value: str) -> List[str]:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="worksheet-builder",
-        description="把 ledger-standard + balance-standard 的产出组装成默认审计底稿 xlsx",
+        description="把 ledger-standard + balance-standard 的产出组装成默认审计底稿 xlsx（按报表项目分科目）",
     )
     parser.add_argument("--ledger-out", required=True, metavar="DIR", help="ledger-standard 输出目录")
     parser.add_argument("--balance-out", required=True, metavar="DIR", help="balance-standard 输出目录")
+    parser.add_argument("--balance-prior-out", default=None, metavar="DIR",
+                        help="上期 balance-standard 输出目录（可选；给了就填损益类审定表的上期数）")
     parser.add_argument("--out", "-o", default="audit-workbook.xlsx", metavar="FILE")
     parser.add_argument("--include", default="all", metavar="KEYS",
                         help="只生成这些 section（逗号分隔；默认 all）")
@@ -40,10 +49,7 @@ def _manifest(data, enabled: List[str], out_path: Path) -> dict:
         "company": data.company,
         "periods": data.periods,
         "output_file": out_path.name,
-        "sections": [
-            {"key": spec["key"], "index": spec["index"], "sheet": spec["sheet"], "title": spec["title"]}
-            for spec in SECTION_SPECS if spec["key"] in set(enabled)
-        ],
+        "sections": section_manifest(data, enabled),
         "stats": {
             "entries": len(data.entries),
             "balances": len(data.balances),
@@ -58,8 +64,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     if args.list_sections:
-        for spec in SECTION_SPECS:
-            print("%-12s %-20s %s" % (spec["key"], spec["sheet"], spec["desc"]))
+        for spec in GLOBAL_SECTION_SPECS:
+            print("%-12s %-18s %s" % (spec["key"], spec["sheet"], spec["desc"]))
+        for spec in ACCOUNT_SECTION_SPECS:
+            print("%-12s %-18s %s（按一级科目展开）" % (spec["key"], spec["title"], spec["desc"]))
         return 0
 
     if args.include.strip().lower() == "all":
@@ -80,7 +88,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 2
 
     try:
-        data = load_data(args.ledger_out, args.balance_out)
+        data = load_data(args.ledger_out, args.balance_out, args.balance_prior_out)
         workbook = build_workbook(data, enabled)
         out_path = Path(args.out)
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -93,9 +101,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     manifest_path = out_path.with_suffix(".manifest.json")
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print("worksheet-builder: %d 个 section → %s" % (len(enabled), out_path))
+    sheet_count = len(workbook.sheetnames)
+    print("worksheet-builder: %d 个 section / %d 张 sheet → %s" % (len(enabled), sheet_count, out_path))
     print("  " + " · ".join(enabled))
-    print("已启用 %d / %d 个部分；清单：%s" % (len(enabled), len(SECTION_SPECS), manifest_path))
+    print("清单：%s" % manifest_path)
     return 0
 
 

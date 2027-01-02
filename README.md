@@ -12,7 +12,7 @@
 序时账.xlsx       → ledger-standard    → 标准分录 / 还原凭证 / 科目汇总 / 问题清单
 科目余额表.xlsx   → balance-standard   → 标准余额 / 试算平衡 / 和序时账对账
                           ↓ 账表勾稽 → 闸门（audit-workbench：high 拦住，不出底稿）
-                   → worksheet-builder → 默认底稿 12 个部分（可开可关）
+                   → worksheet-builder → 默认底稿：全局 10 部分 + 按科目三件套（可开可关）
                           ↓
                    审计师：审计说明 / 结论 / 调整 / 抽凭 / 复核签字
 ```
@@ -57,7 +57,7 @@ AI 审计最难的从来不是让模型「会说话」，而是让每一句结�
 | [evidence-lint](tools/evidence-lint/) | 每条 finding 的引文，是否真在原文里？ | ✅ v0.1 |
 | [ledger-standard](tools/ledger-standard/) | 序时账 → 标准分录 / 还原凭证 / 科目汇总表 / 问题清单 | ✅ v0.1 |
 | [balance-standard](tools/balance-standard/) | 科目余额表 → 标准余额 / 试算平衡 / 和序时账对账 | ✅ v0.1 |
-| [worksheet-builder](tools/worksheet-builder/) | 上面两个的产出 → 默认审计底稿（12 个部分，可开关） | ✅ v0.1 |
+| [worksheet-builder](tools/worksheet-builder/) | 上面两个的产出 → 默认审计底稿：每个科目「程序表 / 审定表 / 明细表」+ 10 个全局部分（可开关） | ✅ v0.1 |
 | [audit-workbench](tools/audit-workbench/) | 本地工作台：上传账表 → 检查 / 闸门 → 出底稿；带引文回查 | ✅ v0.1 |
 | [ledger-entry.schema.json](templates/ledger-entry.schema.json) | 标准分录行的固定模板 | ✅ v0.1 |
 | [templates/voucher.schema.json](templates/voucher.schema.json) | 记账凭证的固定模板（草案） | 🚧 draft |
@@ -103,9 +103,11 @@ balance-standard 科目余额表.xlsx --mapping balance-mapping.json \
 # 2) 拼成一套默认审计底稿
 worksheet-builder --ledger-out ledger-out --balance-out balance-out \
   --out audit-workbook.xlsx
+#    可选：--balance-prior-out prior-balance-out 给上期科目余额表，审定表多一列上期对比
 ```
 
-默认 12 个部分全开：封面、目录、试算平衡表、审计调整、未更正错报、科目审定表、二级明细表、
+底稿**按报表项目分科目**（E 资产 / F 负债 / G 权益 / H 损益）：每个一级科目三张——
+**程序表、审定表、明细表**；外加 10 个全局部分：封面、目录、试算平衡表、审计调整、未更正错报、
 账表勾稽、抽凭检查表、问题清单、复核记录、使用说明。用 `--include` / `--exclude` 挑，
 或者直接在 Excel 里隐藏。**数字全是代码填的；审计说明、结论、调整、抽凭留给审计人员。**
 详见 [tools/worksheet-builder/](tools/worksheet-builder/)。

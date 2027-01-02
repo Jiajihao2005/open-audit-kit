@@ -12,6 +12,11 @@
 - `scripts/test_all.sh` 本地一键跑测试
 - `tools/audit-workbench` v0.1 —— 本地工作台：上传账表 → 检查 / 闸门 → 出底稿，另接 `evidence-lint` 引文回查（见 [DECISIONS D-16](docs/DECISIONS.md)）
 - `ledger-standard` / `balance-standard`：坏 xlsx（非 zip / 加密）友好报错、exit 2，不再 traceback
+- `worksheet-builder` 按实务底稿重写（2027-01-02）：按报表项目分科目（E 资产 / F 负债 / G 权益 / H 损益），
+  每个一级科目三件套（`Xnn_科目_程序表` / `Xnn_科目_审定表` / `Xnn_科目_明细表`）+ 全局 10 部分
+  （`00_封面` … `09_使用说明`）；审定表带上期对比、账项调整 / 重分类调整 / 变动额 / 变动率 / 原因分析；
+  损益类明细表按 1–12 月发生额；新增可选 `--balance-prior-out`（上期科目余额表）；13 个 section key
+- `audit-workbench` 的下一步提示改为新底稿编号（`07_问题清单` / `08_复核记录`）
 
 ### Planned（按顺序）
 
