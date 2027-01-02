@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Jiajihao2005/open-audit-kit/blob/main/templates/ledger-entry.schema.json",
+  "$id": "https://github.com/Jiajihao2005/shenji-audit/blob/main/templates/ledger-entry.schema.json",
   "title": "标准分录行 / ledger entry template (v0.1)",
   "description": "序时账落成的标准分录行：一行 = 最细的一条分录。任何汇总都只是它的视图。",
   "type": "object",

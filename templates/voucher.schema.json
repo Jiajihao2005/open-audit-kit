@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Jiajihao2005/open-audit-kit/blob/main/templates/voucher.schema.json",
+  "$id": "https://github.com/Jiajihao2005/shenji-audit/blob/main/templates/voucher.schema.json",
   "title": "记账凭证模板 / voucher template (v0 draft)",
   "description": "先落模板，再跑代码；只有需要判断的地方才用 AI。金额一律用字符串，避免浮点误差。",
   "type": "object",

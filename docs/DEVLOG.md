@@ -133,3 +133,11 @@
 - 测试总数 84 → 101（ledger +1、balance +1、audit-workbench +15）。
 - 前端一切从简，先保证功能；风格以后再调。
 - 写进 DECISIONS D-16、README、FLOW、ROADMAP、HANDOFF。
+
+## 2027-01-02 — 改名：审迹 · Shenji
+
+- 项目改名为「审迹 · Shenji」；GitHub repo `open-audit-kit` → `shenji-audit`（旧链接自动跳转）。
+- README 加了「关于我」：大学生、在审计行业实习、做着玩；做成提效、没成当作品集；
+  不是事务所产品 / 官方模板，别直接拿去签字。
+- 四个工具加中文称呼：引文回查 / 序时账标准化 / 科目余额表标准化 / 底稿生成 / 审计工作台。
+- 原因：`Open Audit Kit` 太泛且撞名（安全审计、AI agent 监管都有同名项目）；中文名让人一眼知道是干嘛的。

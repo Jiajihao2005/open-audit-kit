@@ -13,6 +13,13 @@
 - `tools/audit-workbench` v0.1 —— 本地工作台：上传账表 → 检查 / 闸门 → 出底稿，另接 `evidence-lint` 引文回查（见 [DECISIONS D-16](docs/DECISIONS.md)）
 - `ledger-standard` / `balance-standard`：坏 xlsx（非 zip / 加密）友好报错、exit 2，不再 traceback
 
+
+### 名字
+
+- 项目改名：**审迹 · Shenji**（曾用名 Open Audit Kit）；GitHub 仓库 `Jiajihao2005/shenji-audit`（旧链接自动跳转）。
+- README 加了「关于我」：大学生、审计行业实习、做着玩——做成提效，没成当作品集；不是事务所产品/官方模板。
+- 四个工具加中文称呼：引文回查 / 序时账标准化 / 科目余额表标准化 / 底稿生成 / 审计工作台。
+
 ### Planned（按顺序）
 
 - `adjustment-import` + 调整层（未审 baseline + 调整单）

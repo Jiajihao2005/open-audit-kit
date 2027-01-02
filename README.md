@@ -1,8 +1,19 @@
-# Open Audit Kit
+# 审迹 · Shenji
 
-> 开源 AI 审计工具箱 —— 先把小工具做对，再攒成一张审计工作台。
+> 开源 AI 审计底稿引擎 —— 先把账落成模板，代码算，AI 只做需要想的部分。
+>
+> 曾用名：Open Audit Kit。仓库：<https://github.com/Jiajihao2005/shenji-audit>
 >
 > **接手的人 / 下一个 AI 先读：[docs/HANDOFF.md](docs/HANDOFF.md)**（现状、决定、下一步都在仓库里）。
+
+## 关于我
+
+我是大学生，正在审计行业实习。这个项目是做来玩的：
+
+- 做成了：能帮审计同行省一点重复劳动、提一点效率；
+- 没做成：就当我的作品集。
+
+不是任何事务所的正式产品，也不是中注协 / 财政部模板；请别直接拿它签字或出具报告。
 
 ## 30 秒看懂
 
@@ -54,11 +65,11 @@ AI 审计最难的从来不是让模型「会说话」，而是让每一句结�
 
 | 工具 | 一句话 | 状态 |
 | --- | --- | --- |
-| [evidence-lint](tools/evidence-lint/) | 每条 finding 的引文，是否真在原文里？ | ✅ v0.1 |
-| [ledger-standard](tools/ledger-standard/) | 序时账 → 标准分录 / 还原凭证 / 科目汇总表 / 问题清单 | ✅ v0.1 |
-| [balance-standard](tools/balance-standard/) | 科目余额表 → 标准余额 / 试算平衡 / 和序时账对账 | ✅ v0.1 |
-| [worksheet-builder](tools/worksheet-builder/) | 上面两个的产出 → 默认审计底稿（12 个部分，可开关） | ✅ v0.1 |
-| [audit-workbench](tools/audit-workbench/) | 本地工作台：上传账表 → 检查 / 闸门 → 出底稿；带引文回查 | ✅ v0.1 |
+| [evidence-lint](tools/evidence-lint/) · 引文回查 | 每条 finding 的引文，是否真在原文里？ | ✅ v0.1 |
+| [ledger-standard](tools/ledger-standard/) · 序时账标准化 | 序时账 → 标准分录 / 还原凭证 / 科目汇总表 / 问题清单 | ✅ v0.1 |
+| [balance-standard](tools/balance-standard/) · 科目余额表标准化 | 科目余额表 → 标准余额 / 试算平衡 / 和序时账对账 | ✅ v0.1 |
+| [worksheet-builder](tools/worksheet-builder/) · 底稿生成 | 上面两个的产出 → 默认审计底稿（12 个部分，可开关） | ✅ v0.1 |
+| [audit-workbench](tools/audit-workbench/) · 审计工作台 | 本地工作台：上传账表 → 检查 / 闸门 → 出底稿；带引文回查 | ✅ v0.1 |
 | [ledger-entry.schema.json](templates/ledger-entry.schema.json) | 标准分录行的固定模板 | ✅ v0.1 |
 | [templates/voucher.schema.json](templates/voucher.schema.json) | 记账凭证的固定模板（草案） | 🚧 draft |
 | voucher-extract | 凭证包 → 纯文本语料（PDF / OFD / XLSX / 图片 OCR） | 计划 |
@@ -118,8 +129,8 @@ AI 写审计发现时最爱干的事：把原文「意译」成一句更好看�
 `evidence-lint` 只做一件事：**把 findings 里的引文回查原文语料，逐段核对；找不到就红。**
 
 ```bash
-git clone https://github.com/Jiajihao2005/open-audit-kit.git
-cd open-audit-kit
+git clone https://github.com/Jiajihao2005/shenji-audit.git
+cd shenji-audit
 
 # 零第三方依赖，可直接安装
 python3 -m pip install -e tools/evidence-lint
