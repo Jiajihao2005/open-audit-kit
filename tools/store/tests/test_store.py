@@ -76,7 +76,7 @@ class StoreTest(unittest.TestCase):
     def test_open_and_schema(self):
         self.assertTrue(self.path.exists())
         v = self.s.query("SELECT value FROM meta WHERE key = 'schema_version'")
-        self.assertEqual(v[0]["value"], "2")
+        self.assertEqual(v[0]["value"], "3")
 
     def test_new_tables_exist(self):
         tables = self._tables()
@@ -84,11 +84,24 @@ class StoreTest(unittest.TestCase):
             "projects", "batches", "period_coverage", "versions", "operation_logs",
             "entries", "balances", "vouchers", "issues", "mapping_cache", "rules",
             "project_members", "meta", "current_version", "pointer_log",
+            # v0.2 承接与计划 E2~E4
+            "engagement_letter", "independence_declaration", "predecessor_communication",
         ):
             self.assertIn(t, tables)
         # 旧表名已废弃
         self.assertNotIn("source_batch", tables)
         self.assertNotIn("version", tables)
+
+    def test_projects_acceptance_columns(self):
+        cols = self._columns("projects")
+        for c in (
+            "engagement_type", "acceptance_decision", "acceptance_basis",
+            "client_risk_rating", "partner_in_charge", "manager_in_charge",
+            "agreement_signed", "agreement_date", "independence_declared",
+            "predecessor_status", "materiality_confirmed", "plan_approved",
+            "fee_amount", "fee_basis", "report_deadline",
+        ):
+            self.assertIn(c, cols)
 
     def test_entries_new_columns(self):
         cols = self._columns("entries")

@@ -21,6 +21,21 @@
     "created_by": { "type": "string", "description": "创建人" },
     "created_at": { "$ref": "defs.schema.json#/$defs/timestamp" },
     "updated_by": { "type": "string", "description": "更新人" },
-    "updated_at": { "$ref": "defs.schema.json#/$defs/timestamp" }
+    "updated_at": { "$ref": "defs.schema.json#/$defs/timestamp" },
+    "engagement_type": { "type": "string", "description": "业务类型（年报审计/专项/其他）" },
+    "acceptance_decision": { "type": "string", "description": "承接决定（承接/拒绝/待定）" },
+    "acceptance_basis": { "type": "string", "description": "承接/拒绝理由摘要" },
+    "client_risk_rating": { "type": "string", "description": "客户风险等级（低/中/高）" },
+    "partner_in_charge": { "type": "string", "description": "项目合伙人" },
+    "manager_in_charge": { "type": "string", "description": "项目经理" },
+    "agreement_signed": { "type": "string", "description": "约定书签署状态（未签/已签/已归档）" },
+    "agreement_date": { "$ref": "defs.schema.json#/$defs/date", "description": "约定书签署日期" },
+    "independence_declared": { "type": "string", "description": "独立性声明状态（未签/已签）" },
+    "predecessor_status": { "type": "string", "description": "前后任沟通状态（无前任N/A/待沟通/已沟通/已回复/未回复）" },
+    "materiality_confirmed": { "type": "string", "description": "重要性确认状态（E5 回写）" },
+    "plan_approved": { "type": "string", "description": "策略/计划批准状态（E6 回写）" },
+    "fee_amount": { "$ref": "defs.schema.json#/$defs/amount", "description": "审计收费（两位小数字符串，元）" },
+    "fee_basis": { "type": "string", "description": "收费依据/支付方式" },
+    "report_deadline": { "$ref": "defs.schema.json#/$defs/date", "description": "约定报告出具日" }
   }
 }

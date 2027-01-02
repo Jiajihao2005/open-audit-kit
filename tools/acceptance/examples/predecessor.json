@@ -1,0 +1,18 @@
+{
+  "has_predecessor": "是",
+  "predecessor_firm": "另一会计师事务所",
+  "predecessor_cpa": "赵六",
+  "client_consent": "是",
+  "inquiry_sent": "是",
+  "sent_date": "2027-01-03",
+  "inquiry_method": "函件",
+  "q_change_reason": "前任因业务范围调整退出",
+  "q_integrity": "未发现管理层正直诚信问题",
+  "q_disagreement": "无重大会计或审计分歧",
+  "q_fraud_ic": "未发现舞弊、违规或内控重大缺陷",
+  "reply_content": "已复函，无保留事项",
+  "reply_status": "已回复",
+  "conclusion": "不影响承接决策",
+  "recorder": "李四",
+  "record_date": "2027-01-06"
+}

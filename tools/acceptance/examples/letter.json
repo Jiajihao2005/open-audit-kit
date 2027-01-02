@@ -1,0 +1,17 @@
+{
+  "firm_name": "某某会计师事务所",
+  "firm_code": "11000123",
+  "company": "示例科技有限公司",
+  "company_code": "91330100MA27XXXXXX",
+  "audit_objective": "对财务报表发表审计意见",
+  "audit_scope_period": "2026-01 至 2026-12",
+  "statements_covered": ["资产负债表", "利润表", "现金流量表", "所有者权益变动表", "附注"],
+  "reporting_framework": "企业会计准则",
+  "mgmt_responsibility": "编制财务报表、建立健全内控、提供审计所需资料",
+  "auditor_responsibility": "按中国注册会计师审计准则实施审计并出具报告",
+  "report_form": "标准无保留意见审计报告",
+  "report_use_restriction": "仅供约定用途",
+  "fee_amount": "80000.00",
+  "fee_basis": "按约定一次性支付",
+  "expected_communications": ["治理层沟通", "关键审计事项"]
+}

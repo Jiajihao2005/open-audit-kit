@@ -52,7 +52,15 @@ _BATCH_TYPE_MAP = {
 _WHAT_CHANGED = ("合并", "调整", "撤销", "手动")
 
 # 需要反序列化的 JSON 列（存 TEXT，读回 dict / list）
-_JSON_COLUMNS = ("aux", "extras", "source_batches")
+_JSON_COLUMNS = (
+    "aux",
+    "extras",
+    "source_batches",
+    # v0.2 承接与计划：多选勾选列存 JSON 数组
+    "statements_covered",
+    "expected_communications",
+    "other_impairment",
+)
 
 # 批次 merge_status 状态机（A3 防呆：received → previewing → merged/blocked/duplicate；reverted 保留）
 _MERGE_STATUSES = ("received", "previewing", "blocked", "duplicate", "merged", "reverted")
@@ -63,6 +71,53 @@ _BATCH_UPDATE_FIELDS = (
     "row_count", "batch_type", "merge_status", "merged_at", "reverted_at",
     "reverted_by", "note", "scope", "tool", "tool_version",
     "uploaded_by", "file_size",
+)
+
+# ===== v0.2 承接与计划（E1~E4）口径常量 =====
+
+# 日期格式（YYYY-MM-DD；留空表示未填）
+_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+# E1 台账承接字段白名单（update_project 允许写的列）
+_PROJECT_ACCEPTANCE_FIELDS = (
+    "engagement_type", "acceptance_decision", "acceptance_basis",
+    "client_risk_rating", "partner_in_charge", "manager_in_charge",
+    "agreement_signed", "agreement_date", "independence_declared",
+    "predecessor_status", "materiality_confirmed", "plan_approved",
+    "fee_amount", "fee_basis", "report_deadline",
+)
+
+# 枚举口径（与设计页 §3 / DECISIONS Q2~Q5 一致）
+_ACCEPTANCE_DECISIONS = ("承接", "拒绝", "待定")
+_CLIENT_RISK_RATINGS = ("低", "中", "高")
+_AGREEMENT_SIGNED = ("未签", "已签", "已归档")
+_INDEPENDENCE_DECLARED = ("未签", "已签")
+_PREDECESSOR_STATUS = ("无前任N/A", "待沟通", "已沟通", "已回复", "未回复")
+_YES_NO = ("是", "否")
+_REPLY_STATUS = ("已回复", "未回复", "拒答")
+
+# E2 约定书可写字段（签名列单独走 sign，不混进普通更新白名单）
+_ENGAGEMENT_LETTER_FIELDS = (
+    "firm_name", "firm_code", "company", "company_code", "audit_objective",
+    "audit_scope_period", "statements_covered", "reporting_framework",
+    "mgmt_responsibility", "auditor_responsibility", "report_form",
+    "report_use_restriction", "fee_amount", "fee_basis",
+    "expected_communications",
+)
+
+# E3 独立性声明可写字段
+_INDEPENDENCE_FIELDS = (
+    "declarant_name", "declarant_role", "economic_interest", "loan_guarantee",
+    "family_relationship", "concurrent_position", "other_impairment",
+    "self_assessment", "mitigation_note",
+)
+
+# E4 前后任沟通可写字段
+_PREDECESSOR_FIELDS = (
+    "has_predecessor", "predecessor_firm", "predecessor_cpa", "client_consent",
+    "inquiry_sent", "sent_date", "inquiry_method", "q_change_reason",
+    "q_integrity", "q_disagreement", "q_fraud_ic", "reply_content",
+    "reply_status", "no_reply_handling", "conclusion", "recorder", "record_date",
 )
 
 
@@ -125,6 +180,156 @@ def _to_int(value: Any, field: str) -> int:
         except ValueError:
             raise StoreError("%s 不是整数：%r" % (field, value))
     raise StoreError("%s 类型不支持：%r" % (field, type(value).__name__))
+
+
+def _normalize_date(value: Any, field: str) -> Optional[str]:
+    """日期规范成 YYYY-MM-DD；空值返回 None（可空）。"""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise StoreError("%s 不能是布尔" % field)
+    s = str(value).strip()
+    if s == "":
+        return None
+    if not _DATE_RE.match(s):
+        raise StoreError("%s 格式不对，要 YYYY-MM-DD：%r" % (field, value))
+    return s
+
+
+def _yes_no(value: Any, field: str) -> Optional[str]:
+    """是/否 勾选字段校验；空值返回 None。"""
+    if value is None or value == "":
+        return None
+    s = str(value).strip()
+    if s not in _YES_NO:
+        raise StoreError("%s 只能是「是」或「否」：%r" % (field, value))
+    return s
+
+
+def _json_list(value: Any, field: str) -> Optional[str]:
+    """多选勾选列 → JSON 数组文本；空值返回 None。"""
+    if value is None or value == "":
+        return None
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+            if isinstance(parsed, list):
+                return json.dumps(parsed, ensure_ascii=False)
+        except (ValueError, TypeError):
+            # 单个字符串值兜底成单元素数组
+            return json.dumps([value], ensure_ascii=False)
+    if isinstance(value, (list, tuple)):
+        return json.dumps([str(v) for v in value], ensure_ascii=False)
+    raise StoreError("%s 类型不支持（要数组/字符串）：%r" % (field, type(value).__name__))
+
+
+def _stable_key(prefix: str, *parts: Any) -> str:
+    """工作流表稳定 key：prefix + sha1(parts|nonce)[:12]，一次生成终身不变。"""
+    raw = json.dumps([str(p) for p in parts] + [secrets.token_hex(2)], ensure_ascii=False, separators=(",", ":"))
+    return prefix + hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
+
+
+def _predecessor_status_of(has_predecessor: Any, inquiry_sent: Any, reply_status: Any) -> str:
+    """由 E4 字段派生 projects.predecessor_status（无前任N/A/待沟通/已沟通/已回复/未回复）。"""
+    if str(has_predecessor or "").strip() == "否":
+        return "无前任N/A"
+    if str(inquiry_sent or "").strip() != "是":
+        return "待沟通"
+    rs = str(reply_status or "").strip()
+    if rs == "已回复":
+        return "已回复"
+    if rs in ("未回复", "拒答"):
+        return "未回复"
+    return "已沟通"
+
+
+def _text(value: Any) -> Optional[str]:
+    """普通文本：空 → None，否则 strip 成字符串。"""
+    return None if value is None or value == "" else str(value).strip()
+
+
+def _reply_status_of(value: Any) -> Optional[str]:
+    if value is None or value == "":
+        return None
+    s = str(value).strip()
+    if s not in _REPLY_STATUS:
+        raise StoreError("reply_status 只能是 %s：%r" % ("/".join(_REPLY_STATUS), value))
+    return s
+
+
+def _normalize_project_field(k: str, v: Any) -> Any:
+    """E1 台账单字段校验/规范化。空值允许清空（置 None）。"""
+    if v is None or v == "":
+        return None
+    if k == "fee_amount":
+        return normalize_amount(v, "fee_amount")
+    if k in ("agreement_date", "report_deadline"):
+        return _normalize_date(v, k)
+    if k == "acceptance_decision" and str(v).strip() not in _ACCEPTANCE_DECISIONS:
+        raise StoreError("acceptance_decision 只能是 %s：%r" % ("/".join(_ACCEPTANCE_DECISIONS), v))
+    if k == "client_risk_rating" and str(v).strip() not in _CLIENT_RISK_RATINGS:
+        raise StoreError("client_risk_rating 只能是 %s：%r" % ("/".join(_CLIENT_RISK_RATINGS), v))
+    if k == "agreement_signed" and str(v).strip() not in _AGREEMENT_SIGNED:
+        raise StoreError("agreement_signed 只能是 %s：%r" % ("/".join(_AGREEMENT_SIGNED), v))
+    if k == "independence_declared" and str(v).strip() not in _INDEPENDENCE_DECLARED:
+        raise StoreError("independence_declared 只能是 %s：%r" % ("/".join(_INDEPENDENCE_DECLARED), v))
+    if k == "predecessor_status" and str(v).strip() not in _PREDECESSOR_STATUS:
+        raise StoreError("predecessor_status 只能是 %s：%r" % ("/".join(_PREDECESSOR_STATUS), v))
+    return str(v).strip()
+
+
+def _normalize_letter_fields(fields: Dict[str, Any]) -> Dict[str, Any]:
+    """E2 约定书可写字段校验/规范化。"""
+    bad = [k for k in fields if k not in _ENGAGEMENT_LETTER_FIELDS]
+    if bad:
+        raise StoreError("不能写这些约定书字段：%s" % "、".join(sorted(bad)))
+    out: Dict[str, Any] = {}
+    for k, v in fields.items():
+        if k == "fee_amount":
+            out[k] = None if v is None or v == "" else normalize_amount(v, "fee_amount")
+        elif k in ("statements_covered", "expected_communications"):
+            out[k] = _json_list(v, k)
+        else:
+            out[k] = _text(v)
+    return out
+
+
+def _normalize_independence_fields(fields: Dict[str, Any]) -> Dict[str, Any]:
+    """E3 独立性声明可写字段校验/规范化。"""
+    bad = [k for k in fields if k not in _INDEPENDENCE_FIELDS]
+    if bad:
+        raise StoreError("不能写这些独立性声明字段：%s" % "、".join(sorted(bad)))
+    out: Dict[str, Any] = {}
+    for k, v in fields.items():
+        if k in ("economic_interest", "loan_guarantee", "family_relationship", "concurrent_position"):
+            out[k] = _yes_no(v, k)
+        elif k == "other_impairment":
+            out[k] = _json_list(v, k)
+        elif k == "self_assessment":
+            if v not in (None, "") and str(v).strip() not in ("独立", "不独立"):
+                raise StoreError("self_assessment 只能是「独立」或「不独立」：%r" % v)
+            out[k] = _text(v)
+        else:
+            out[k] = _text(v)
+    return out
+
+
+def _normalize_predecessor_fields(fields: Dict[str, Any]) -> Dict[str, Any]:
+    """E4 前后任沟通可写字段校验/规范化。"""
+    bad = [k for k in fields if k not in _PREDECESSOR_FIELDS]
+    if bad:
+        raise StoreError("不能写这些前后任沟通字段：%s" % "、".join(sorted(bad)))
+    out: Dict[str, Any] = {}
+    for k, v in fields.items():
+        if k in ("has_predecessor", "client_consent", "inquiry_sent"):
+            out[k] = _yes_no(v, k)
+        elif k in ("sent_date", "record_date"):
+            out[k] = _normalize_date(v, k)
+        elif k == "reply_status":
+            out[k] = _reply_status_of(v)
+        else:
+            out[k] = _text(v)
+    return out
 
 
 def voucher_key(company: str, period: str, voucher: str) -> str:
@@ -732,6 +937,476 @@ class Store:
                     """,
                     (company, company_code, period_start, period_end, project_id),
                 )
+
+    # ---- v0.2 承接与计划：E1 项目台账 ----
+
+    def update_project(
+        self, *, project_id: str = DEFAULT_PROJECT_ID, **fields: Any
+    ) -> None:
+        """写 E1 承接字段（白名单）；金额两位小数、枚举、日期校验；改动留痕。"""
+        bad = [k for k in fields if k not in _PROJECT_ACCEPTANCE_FIELDS]
+        if bad:
+            raise StoreError("不能更新这些台账字段：%s" % "、".join(sorted(bad)))
+        if not fields:
+            return
+        self._ensure_project_row(project_id)
+        normalized = {k: _normalize_project_field(k, v) for k, v in fields.items()}
+        set_clause = ", ".join("%s = ?" % k for k in normalized)
+        with self._conn:
+            row = self._conn.execute(
+                "SELECT * FROM projects WHERE project_id = ?", (project_id,)
+            ).fetchone()
+            before = {k: row[k] for k in normalized}
+            self._conn.execute(
+                "UPDATE projects SET %s, updated_at = ?, updated_by = ? WHERE project_id = ?"
+                % set_clause,
+                list(normalized.values()) + [_now(), "local", project_id],
+            )
+            self._log_operation(
+                action="update_project",
+                target_table="projects",
+                target_key=project_id,
+                before_value=before,
+                after_value=normalized,
+                reason="",
+            )
+
+    def _ensure_project_row(self, project_id: str) -> None:
+        row = self._conn.execute(
+            "SELECT project_id FROM projects WHERE project_id = ?", (project_id,)
+        ).fetchone()
+        if row is None:
+            raise StoreError("项目不存在：%s（先建台账）" % project_id)
+
+    def _writeback_project(
+        self, *, project_id: str, changes: Dict[str, Any], action: str
+    ) -> None:
+        """回写 projects 台账状态并留痕（在调用方事务内执行）。"""
+        row = self._conn.execute(
+            "SELECT * FROM projects WHERE project_id = ?", (project_id,)
+        ).fetchone()
+        if row is None:
+            raise StoreError("项目不存在：%s" % project_id)
+        before = {k: row[k] for k in changes}
+        set_clause = ", ".join("%s = ?" % k for k in changes)
+        self._conn.execute(
+            "UPDATE projects SET %s, updated_at = ?, updated_by = ? WHERE project_id = ?"
+            % set_clause,
+            list(changes.values()) + [_now(), "local", project_id],
+        )
+        self._log_operation(
+            action=action,
+            target_table="projects",
+            target_key=project_id,
+            before_value=before,
+            after_value=changes,
+            reason="",
+        )
+
+    # ---- v0.2 承接与计划：E2 业务约定书 ----
+
+    def create_engagement_letter(
+        self, *, project_id: str = DEFAULT_PROJECT_ID, **fields: Any
+    ) -> str:
+        """新建约定书草稿（status=草稿），留痕。返回 letter_key。"""
+        self._ensure_project_row(project_id)
+        normalized = _normalize_letter_fields(fields)
+        now = _now()
+        letter_key = _stable_key("el_", project_id, now)
+        with self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO engagement_letter
+                    (letter_key, project_id, firm_name, firm_code, company, company_code,
+                     audit_objective, audit_scope_period, statements_covered, reporting_framework,
+                     mgmt_responsibility, auditor_responsibility, report_form, report_use_restriction,
+                     fee_amount, fee_basis, expected_communications, status, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    letter_key, project_id,
+                    normalized.get("firm_name"), normalized.get("firm_code"),
+                    normalized.get("company"), normalized.get("company_code"),
+                    normalized.get("audit_objective"), normalized.get("audit_scope_period"),
+                    normalized.get("statements_covered"), normalized.get("reporting_framework"),
+                    normalized.get("mgmt_responsibility"), normalized.get("auditor_responsibility"),
+                    normalized.get("report_form"), normalized.get("report_use_restriction"),
+                    normalized.get("fee_amount"), normalized.get("fee_basis"),
+                    normalized.get("expected_communications"), "草稿", now,
+                ),
+            )
+            self._log_operation(
+                action="create_engagement_letter",
+                target_table="engagement_letter",
+                target_key=letter_key,
+                before_value=None,
+                after_value=dict(normalized, status="草稿"),
+                reason="",
+            )
+        return letter_key
+
+    def update_engagement_letter(self, letter_key: str, **fields: Any) -> None:
+        """编辑约定书草稿（非签名字段），留痕。"""
+        normalized = _normalize_letter_fields(fields)
+        if not normalized:
+            return
+        row = self._get_letter_row(letter_key)
+        before = {k: row[k] for k in normalized}
+        set_clause = ", ".join("%s = ?" % k for k in normalized)
+        with self._conn:
+            self._conn.execute(
+                "UPDATE engagement_letter SET %s, updated_at = ? WHERE letter_key = ?"
+                % set_clause,
+                list(normalized.values()) + [_now(), letter_key],
+            )
+            self._log_operation(
+                action="update_engagement_letter",
+                target_table="engagement_letter",
+                target_key=letter_key,
+                before_value=before,
+                after_value=normalized,
+                reason="",
+            )
+
+    def sign_engagement_letter(
+        self,
+        letter_key: str,
+        *,
+        sign_firm_name: Any = None,
+        sign_firm_role: Any = None,
+        sign_client_name: Any = None,
+        sign_client_role: Any = None,
+        sign_date: Any = None,
+    ) -> None:
+        """签署约定书（落姓名+角色+日期，Q5），回写 projects.agreement_signed=已签。"""
+        row = self._get_letter_row(letter_key)
+        sign_date_n = _normalize_date(sign_date, "sign_date")
+        if not sign_date_n:
+            raise StoreError("sign_date 必填（签署日期）")
+        changes = {
+            "sign_firm_name": _text(sign_firm_name),
+            "sign_firm_role": _text(sign_firm_role),
+            "sign_client_name": _text(sign_client_name),
+            "sign_client_role": _text(sign_client_role),
+            "sign_date": sign_date_n,
+            "status": "已签",
+        }
+        before = {k: row[k] for k in changes}
+        with self._conn:
+            self._conn.execute(
+                """
+                UPDATE engagement_letter
+                SET sign_firm_name = ?, sign_firm_role = ?, sign_client_name = ?,
+                    sign_client_role = ?, sign_date = ?, status = ?, updated_at = ?
+                WHERE letter_key = ?
+                """,
+                (
+                    changes["sign_firm_name"], changes["sign_firm_role"],
+                    changes["sign_client_name"], changes["sign_client_role"],
+                    changes["sign_date"], changes["status"], _now(), letter_key,
+                ),
+            )
+            self._log_operation(
+                action="sign_engagement_letter",
+                target_table="engagement_letter",
+                target_key=letter_key,
+                before_value=before,
+                after_value=changes,
+                reason="",
+            )
+            self._writeback_project(
+                project_id=row["project_id"],
+                changes={"agreement_signed": "已签", "agreement_date": sign_date_n},
+                action="agreement_signed",
+            )
+
+    def _get_letter_row(self, letter_key: str) -> sqlite3.Row:
+        row = self._conn.execute(
+            "SELECT * FROM engagement_letter WHERE letter_key = ?", (letter_key,)
+        ).fetchone()
+        if row is None:
+            raise StoreError("约定书不存在：%s" % letter_key)
+        return row
+
+    def get_engagement_letter(self, letter_key: str) -> Optional[Dict[str, Any]]:
+        row = self._conn.execute(
+            "SELECT * FROM engagement_letter WHERE letter_key = ?", (letter_key,)
+        ).fetchone()
+        return self._row_to_dict(row) if row else None
+
+    def list_engagement_letters(
+        self, project_id: str = DEFAULT_PROJECT_ID
+    ) -> List[Dict[str, Any]]:
+        rows = self._conn.execute(
+            "SELECT * FROM engagement_letter WHERE project_id = ? ORDER BY id",
+            (project_id,),
+        ).fetchall()
+        return [self._row_to_dict(r) for r in rows]
+
+    # ---- v0.2 承接与计划：E3 独立性声明 ----
+
+    def create_independence_declaration(
+        self, *, project_id: str = DEFAULT_PROJECT_ID, **fields: Any
+    ) -> str:
+        """新建独立性声明（status=未签），留痕。返回 declaration_key。"""
+        self._ensure_project_row(project_id)
+        normalized = _normalize_independence_fields(fields)
+        now = _now()
+        declaration_key = _stable_key("id_", project_id, now)
+        with self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO independence_declaration
+                    (declaration_key, project_id, declarant_name, declarant_role,
+                     economic_interest, loan_guarantee, family_relationship,
+                     concurrent_position, other_impairment, self_assessment,
+                     mitigation_note, status, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    declaration_key, project_id,
+                    normalized.get("declarant_name"), normalized.get("declarant_role"),
+                    normalized.get("economic_interest"), normalized.get("loan_guarantee"),
+                    normalized.get("family_relationship"), normalized.get("concurrent_position"),
+                    normalized.get("other_impairment"), normalized.get("self_assessment"),
+                    normalized.get("mitigation_note"), "未签", now,
+                ),
+            )
+            self._log_operation(
+                action="create_independence_declaration",
+                target_table="independence_declaration",
+                target_key=declaration_key,
+                before_value=None,
+                after_value=dict(normalized, status="未签"),
+                reason="",
+            )
+        return declaration_key
+
+    def update_independence_declaration(self, declaration_key: str, **fields: Any) -> None:
+        """编辑独立性声明（非签名字段），留痕。"""
+        normalized = _normalize_independence_fields(fields)
+        if not normalized:
+            return
+        row = self._get_declaration_row(declaration_key)
+        before = {k: row[k] for k in normalized}
+        set_clause = ", ".join("%s = ?" % k for k in normalized)
+        with self._conn:
+            self._conn.execute(
+                "UPDATE independence_declaration SET %s, updated_at = ? WHERE declaration_key = ?"
+                % set_clause,
+                list(normalized.values()) + [_now(), declaration_key],
+            )
+            self._log_operation(
+                action="update_independence_declaration",
+                target_table="independence_declaration",
+                target_key=declaration_key,
+                before_value=before,
+                after_value=normalized,
+                reason="",
+            )
+
+    def sign_independence_declaration(
+        self,
+        declaration_key: str,
+        *,
+        sign_date: Any = None,
+        partner_review_name: Any = None,
+        partner_review_role: Any = None,
+        partner_review_date: Any = None,
+    ) -> None:
+        """签署独立性声明（声明人签字 + 负责人复核），回写 projects.independence_declared=已签。"""
+        row = self._get_declaration_row(declaration_key)
+        sign_date_n = _normalize_date(sign_date, "sign_date")
+        if not sign_date_n:
+            raise StoreError("sign_date 必填（声明日期）")
+        changes = {
+            "sign_date": sign_date_n,
+            "partner_review_name": _text(partner_review_name),
+            "partner_review_role": _text(partner_review_role),
+            "partner_review_date": _normalize_date(partner_review_date, "partner_review_date"),
+            "status": "已签",
+        }
+        before = {k: row[k] for k in changes}
+        with self._conn:
+            self._conn.execute(
+                """
+                UPDATE independence_declaration
+                SET sign_date = ?, partner_review_name = ?, partner_review_role = ?,
+                    partner_review_date = ?, status = ?, updated_at = ?
+                WHERE declaration_key = ?
+                """,
+                (
+                    changes["sign_date"], changes["partner_review_name"],
+                    changes["partner_review_role"], changes["partner_review_date"],
+                    changes["status"], _now(), declaration_key,
+                ),
+            )
+            self._log_operation(
+                action="sign_independence_declaration",
+                target_table="independence_declaration",
+                target_key=declaration_key,
+                before_value=before,
+                after_value=changes,
+                reason="",
+            )
+            self._writeback_project(
+                project_id=row["project_id"],
+                changes={"independence_declared": "已签"},
+                action="independence_declared",
+            )
+
+    def _get_declaration_row(self, declaration_key: str) -> sqlite3.Row:
+        row = self._conn.execute(
+            "SELECT * FROM independence_declaration WHERE declaration_key = ?",
+            (declaration_key,),
+        ).fetchone()
+        if row is None:
+            raise StoreError("独立性声明不存在：%s" % declaration_key)
+        return row
+
+    def get_independence_declaration(
+        self, declaration_key: str
+    ) -> Optional[Dict[str, Any]]:
+        row = self._conn.execute(
+            "SELECT * FROM independence_declaration WHERE declaration_key = ?",
+            (declaration_key,),
+        ).fetchone()
+        return self._row_to_dict(row) if row else None
+
+    def list_independence_declarations(
+        self, project_id: str = DEFAULT_PROJECT_ID
+    ) -> List[Dict[str, Any]]:
+        rows = self._conn.execute(
+            "SELECT * FROM independence_declaration WHERE project_id = ? ORDER BY id",
+            (project_id,),
+        ).fetchall()
+        return [self._row_to_dict(r) for r in rows]
+
+    # ---- v0.2 承接与计划：E4 前后任沟通 ----
+
+    def create_predecessor_communication(
+        self, *, project_id: str = DEFAULT_PROJECT_ID, **fields: Any
+    ) -> str:
+        """新建前后任沟通记录，按 has_predecessor/inquiry_sent/reply_status 派生状态并回写台账。返回 comm_key。"""
+        self._ensure_project_row(project_id)
+        normalized = _normalize_predecessor_fields(fields)
+        status = _predecessor_status_of(
+            normalized.get("has_predecessor"),
+            normalized.get("inquiry_sent"),
+            normalized.get("reply_status"),
+        )
+        now = _now()
+        comm_key = _stable_key("pc_", project_id, now)
+        with self._conn:
+            self._conn.execute(
+                """
+                INSERT INTO predecessor_communication
+                    (comm_key, project_id, has_predecessor, predecessor_firm, predecessor_cpa,
+                     client_consent, inquiry_sent, sent_date, inquiry_method, q_change_reason,
+                     q_integrity, q_disagreement, q_fraud_ic, reply_content, reply_status,
+                     no_reply_handling, conclusion, recorder, record_date, status, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    comm_key, project_id,
+                    normalized.get("has_predecessor"), normalized.get("predecessor_firm"),
+                    normalized.get("predecessor_cpa"), normalized.get("client_consent"),
+                    normalized.get("inquiry_sent"), normalized.get("sent_date"),
+                    normalized.get("inquiry_method"), normalized.get("q_change_reason"),
+                    normalized.get("q_integrity"), normalized.get("q_disagreement"),
+                    normalized.get("q_fraud_ic"), normalized.get("reply_content"),
+                    normalized.get("reply_status"), normalized.get("no_reply_handling"),
+                    normalized.get("conclusion"), normalized.get("recorder"),
+                    normalized.get("record_date"), status, now,
+                ),
+            )
+            self._log_operation(
+                action="create_predecessor_communication",
+                target_table="predecessor_communication",
+                target_key=comm_key,
+                before_value=None,
+                after_value=dict(normalized, status=status),
+                reason="",
+            )
+            self._writeback_project(
+                project_id=project_id,
+                changes={"predecessor_status": status},
+                action="predecessor_status",
+            )
+        return comm_key
+
+    def update_predecessor_communication(self, comm_key: str, **fields: Any) -> None:
+        """编辑前后任沟通记录，重新派生状态并回写台账，留痕。"""
+        normalized = _normalize_predecessor_fields(fields)
+        if not normalized:
+            return
+        row = self._get_comm_row(comm_key)
+        merged = {k: row[k] for k in _PREDECESSOR_FIELDS}
+        merged.update(normalized)
+        status = _predecessor_status_of(
+            merged.get("has_predecessor"), merged.get("inquiry_sent"), merged.get("reply_status")
+        )
+        before = {k: row[k] for k in normalized}
+        after = dict(normalized)
+        if status != row["status"]:
+            after["status"] = status
+        set_clause = ", ".join("%s = ?" % k for k in normalized)
+        with self._conn:
+            self._conn.execute(
+                """
+                UPDATE predecessor_communication
+                SET %s, status = ?, updated_at = ?
+                WHERE comm_key = ?
+                """ % set_clause,
+                list(normalized.values()) + [status, _now(), comm_key],
+            )
+            self._log_operation(
+                action="update_predecessor_communication",
+                target_table="predecessor_communication",
+                target_key=comm_key,
+                before_value=before,
+                after_value=after,
+                reason="",
+            )
+            self._writeback_project(
+                project_id=row["project_id"],
+                changes={"predecessor_status": status},
+                action="predecessor_status",
+            )
+
+    def _get_comm_row(self, comm_key: str) -> sqlite3.Row:
+        row = self._conn.execute(
+            "SELECT * FROM predecessor_communication WHERE comm_key = ?", (comm_key,)
+        ).fetchone()
+        if row is None:
+            raise StoreError("前后任沟通记录不存在：%s" % comm_key)
+        return row
+
+    def get_predecessor_communication(self, comm_key: str) -> Optional[Dict[str, Any]]:
+        row = self._conn.execute(
+            "SELECT * FROM predecessor_communication WHERE comm_key = ?", (comm_key,)
+        ).fetchone()
+        return self._row_to_dict(row) if row else None
+
+    def list_predecessor_communications(
+        self, project_id: str = DEFAULT_PROJECT_ID
+    ) -> List[Dict[str, Any]]:
+        rows = self._conn.execute(
+            "SELECT * FROM predecessor_communication WHERE project_id = ? ORDER BY id",
+            (project_id,),
+        ).fetchall()
+        return [self._row_to_dict(r) for r in rows]
+
+    def acceptance_status(self, project_id: str = DEFAULT_PROJECT_ID) -> Dict[str, Any]:
+        """读承接与计划状态汇总（E1 台账 + E2/E3/E4 底稿计数）。"""
+        project = self.get_project(project_id)
+        result: Dict[str, Any] = {
+            "project": project,
+            "engagement_letters": self.list_engagement_letters(project_id),
+            "independence_declarations": self.list_independence_declarations(project_id),
+            "predecessor_communications": self.list_predecessor_communications(project_id),
+        }
+        return result
 
     # ---- 版本 ----
 

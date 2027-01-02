@@ -9,7 +9,7 @@
 - 系统表 meta / current_version / pointer_log 保留（不在 16 表内）。
 """
 
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 
 # 顺序重要：先父表后子表。全部 IF NOT EXISTS，可安全重跑。
 DDL: list[str] = [
@@ -37,7 +37,23 @@ DDL: list[str] = [
         created_by          TEXT,
         created_at          TEXT NOT NULL,
         updated_by          TEXT,
-        updated_at          TEXT
+        updated_at          TEXT,
+        -- v0.2 承接与计划（E1 项目台账扩展列，只追加不迁改；金额两位小数字符串）
+        engagement_type        TEXT,
+        acceptance_decision    TEXT,
+        acceptance_basis       TEXT,
+        client_risk_rating     TEXT,
+        partner_in_charge      TEXT,
+        manager_in_charge      TEXT,
+        agreement_signed       TEXT,
+        agreement_date         TEXT,
+        independence_declared  TEXT,
+        predecessor_status     TEXT,
+        materiality_confirmed  TEXT,
+        plan_approved          TEXT,
+        fee_amount             TEXT,
+        fee_basis              TEXT,
+        report_deadline        TEXT
     )
     """,
     # 来源批次：一次上传 = 一个批次，导入即冻结
@@ -284,4 +300,91 @@ DDL: list[str] = [
         UNIQUE(project_id, user_id)
     )
     """,
+    # ===== v0.2 承接与计划 E2~E4 三张底稿表（工作流表：允许状态流转，每次改动留痕）=====
+    # E2 业务约定书（1111 必备条款结构化字段；版式等老板模板）
+    """
+    CREATE TABLE IF NOT EXISTS engagement_letter (
+        id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+        letter_key              TEXT NOT NULL UNIQUE,
+        project_id              TEXT NOT NULL,
+        firm_name               TEXT,
+        firm_code               TEXT,
+        company                 TEXT,
+        company_code            TEXT,
+        audit_objective         TEXT,
+        audit_scope_period      TEXT,
+        statements_covered      TEXT,
+        reporting_framework     TEXT,
+        mgmt_responsibility     TEXT,
+        auditor_responsibility  TEXT,
+        report_form             TEXT,
+        report_use_restriction  TEXT,
+        fee_amount              TEXT,
+        fee_basis               TEXT,
+        expected_communications TEXT,
+        sign_firm_name          TEXT,
+        sign_firm_role          TEXT,
+        sign_client_name        TEXT,
+        sign_client_role        TEXT,
+        sign_date               TEXT,
+        status                  TEXT NOT NULL,
+        created_at              TEXT NOT NULL,
+        updated_at              TEXT
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_engagement_letter_project ON engagement_letter(project_id)",
+    # E3 独立性声明（1111/1121 + 职业道德守则第 4 号；签字落姓名+角色+日期）
+    """
+    CREATE TABLE IF NOT EXISTS independence_declaration (
+        id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+        declaration_key     TEXT NOT NULL UNIQUE,
+        project_id          TEXT NOT NULL,
+        declarant_name      TEXT,
+        declarant_role      TEXT,
+        economic_interest   TEXT,
+        loan_guarantee      TEXT,
+        family_relationship TEXT,
+        concurrent_position TEXT,
+        other_impairment    TEXT,
+        self_assessment     TEXT,
+        mitigation_note     TEXT,
+        sign_date           TEXT,
+        partner_review_name TEXT,
+        partner_review_role TEXT,
+        partner_review_date TEXT,
+        status              TEXT NOT NULL,
+        created_at          TEXT NOT NULL,
+        updated_at          TEXT
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_independence_project ON independence_declaration(project_id)",
+    # E4 前后任沟通记录（1153 四类函询；无前任标 N/A）
+    """
+    CREATE TABLE IF NOT EXISTS predecessor_communication (
+        id                INTEGER PRIMARY KEY AUTOINCREMENT,
+        comm_key          TEXT NOT NULL UNIQUE,
+        project_id        TEXT NOT NULL,
+        has_predecessor   TEXT,
+        predecessor_firm  TEXT,
+        predecessor_cpa   TEXT,
+        client_consent    TEXT,
+        inquiry_sent      TEXT,
+        sent_date         TEXT,
+        inquiry_method    TEXT,
+        q_change_reason   TEXT,
+        q_integrity       TEXT,
+        q_disagreement    TEXT,
+        q_fraud_ic        TEXT,
+        reply_content     TEXT,
+        reply_status      TEXT,
+        no_reply_handling TEXT,
+        conclusion        TEXT,
+        recorder          TEXT,
+        record_date       TEXT,
+        status            TEXT NOT NULL,
+        created_at        TEXT NOT NULL,
+        updated_at        TEXT
+    )
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_predecessor_project ON predecessor_communication(project_id)",
 ]

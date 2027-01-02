@@ -1,0 +1,16 @@
+{
+  "project_name": "示例科技有限公司 2026 年报审计",
+  "company": "示例科技有限公司",
+  "company_code": "91330100MA27XXXXXX",
+  "period_start": "2026-01",
+  "period_end": "2026-12",
+  "engagement_type": "年报审计",
+  "acceptance_decision": "承接",
+  "acceptance_basis": "连续审计，历史配合良好，账套机械层面对齐",
+  "client_risk_rating": "中",
+  "partner_in_charge": "张三",
+  "manager_in_charge": "李四",
+  "fee_amount": "80000.00",
+  "fee_basis": "按约定一次性支付",
+  "report_deadline": "2027-03-31"
+}

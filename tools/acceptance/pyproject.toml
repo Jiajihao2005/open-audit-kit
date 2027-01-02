@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shenji-acceptance"
+version = "0.1.0"
+description = "审迹 v0.2 承接与计划（E1~E4）命令行：建台账 / 填约定书 / 填独立性 / 填前后任 / 看状态 / 查留痕。"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Jiajihao2005" }]
+dependencies = []
+
+[project.scripts]
+shenji-acceptance = "acceptance.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
