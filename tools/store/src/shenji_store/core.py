@@ -127,6 +127,42 @@ def _to_int(value: Any, field: str) -> int:
     raise StoreError("%s 类型不支持：%r" % (field, type(value).__name__))
 
 
+def voucher_key(company: str, period: str, voucher: str) -> str:
+    """凭证稳定 key：vk_ + sha1(company|period|voucher)[:12]。"""
+    payload = [str(company or ""), str(period or ""), str(voucher or "")]
+    raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return "vk_" + hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
+
+
+def _balance_direction(closing_debit: str, closing_credit: str) -> str:
+    """期末余额方向：由期末净额（借−贷）推导。"""
+    net = Decimal(closing_debit) - Decimal(closing_credit)
+    if net > 0:
+        return "借"
+    if net < 0:
+        return "贷"
+    return "平"
+
+
+def _coverage_status(ledger_batch_id: Any, balance_batch_id: Any) -> str:
+    has_ledger = bool(ledger_batch_id)
+    has_balance = bool(balance_batch_id)
+    if has_ledger and has_balance:
+        return "完整"
+    if has_ledger or has_balance:
+        return "部分"
+    return "缺失"
+
+
+_ISSUE_INSERT_SQL = """
+INSERT INTO issues
+    (batch_id, issue_key, issue_id, project_id, rule_code, severity, category, title, detail,
+     company, period, voucher, location_file, location_sheet, location_rows, evidence,
+     evidence_check, status, handler, handled_at, created_at, source)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+"""
+
+
 class Store:
     """一个客户一个 .sqlite 文件。写走单连接 + 事务；读走只读连接。"""
 
@@ -198,11 +234,10 @@ class Store:
         note: str = "",
         project_id: str = DEFAULT_PROJECT_ID,
     ) -> str:
-        """导入一个来源批次的标准分录行，冻结。返回 batch_id。"""
+        """导入一个来源批次的标准分录行（自建批次），冻结。返回 batch_id。"""
         entry_list = list(entries)
         imported_at = _now()
         batch_id = self._make_batch_id(source_file, source_sha256, imported_at)
-        normalized = [self._normalize_entry(e, imported_at, project_id) for e in entry_list]
         batch_type = _batch_type_of(kind)
 
         with self._conn:  # 单事务：要么全进，要么都不进
@@ -231,17 +266,259 @@ class Store:
                     note,
                 ),
             )
+            self._insert_entries(batch_id, entry_list, imported_at, project_id)
+        return batch_id
+
+    def import_entries_to_batch(
+        self,
+        *,
+        batch_id: str,
+        entries: Iterable[Dict[str, Any]],
+        project_id: str = DEFAULT_PROJECT_ID,
+    ) -> str:
+        """把标准分录行绑定到「已存在」的批次（迁移接线用，不新建批次）。返回 batch_id。"""
+        self._ensure_batch(batch_id)
+        entry_list = list(entries)
+        imported_at = _now()
+        with self._conn:
+            self._insert_entries(batch_id, entry_list, imported_at, project_id)
+        return batch_id
+
+    def _ensure_batch(self, batch_id: str) -> None:
+        row = self._conn.execute(
+            "SELECT batch_id FROM batches WHERE batch_id = ?", (batch_id,)
+        ).fetchone()
+        if row is None:
+            raise StoreError("batch 不存在：%s" % batch_id)
+
+    def _insert_entries(
+        self,
+        batch_id: str,
+        entry_list: List[Dict[str, Any]],
+        imported_at: str,
+        project_id: str,
+    ) -> None:
+        normalized = [self._normalize_entry(e, imported_at, project_id) for e in entry_list]
+        self._conn.executemany(
+            """
+            INSERT INTO entries
+                (batch_id, entry_key, entry_id, project_id, company, period, date,
+                 voucher, line, summary, account_code, account_name, debit, credit,
+                 aux, extras, src_file, src_sheet, src_row, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [(batch_id,) + row for row in normalized],
+        )
+
+    def import_balances(
+        self,
+        *,
+        batch_id: str,
+        balances: Iterable[Dict[str, Any]],
+        project_id: str = DEFAULT_PROJECT_ID,
+    ) -> int:
+        """把 balance-standard 的标准余额行写进 balances（迁移接线用）。返回行数。
+
+        入参行字段对齐 balance-standard 产出：debit/credit/ending_debit/ending_credit、
+        level；store 侧映射为 period_debit/period_credit/closing_debit/closing_credit、
+        account_level，direction 由期末净额推导。
+        """
+        self._ensure_batch(batch_id)
+        rows = list(balances)
+        imported_at = _now()
+        normalized = [self._normalize_balance(b, imported_at, project_id) for b in rows]
+        with self._conn:
             self._conn.executemany(
                 """
-                INSERT INTO entries
-                    (batch_id, entry_key, entry_id, project_id, company, period, date,
-                     voucher, line, summary, account_code, account_name, debit, credit,
-                     aux, extras, src_file, src_sheet, src_row, status, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO balances
+                    (batch_id, project_id, company, period, account_code, account_name,
+                     account_level, direction, opening_debit, opening_credit,
+                     period_debit, period_credit, closing_debit, closing_credit,
+                     status, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 [(batch_id,) + row for row in normalized],
             )
-        return batch_id
+        return len(normalized)
+
+    def _normalize_balance(
+        self, b: Dict[str, Any], created_at: str, project_id: str
+    ) -> tuple:
+        def amount(key: str) -> str:
+            return normalize_amount(b.get(key), key)
+
+        opening_debit = amount("opening_debit")
+        opening_credit = amount("opening_credit")
+        period_debit = amount("debit")
+        period_credit = amount("credit")
+        closing_debit = amount("ending_debit")
+        closing_credit = amount("ending_credit")
+        level = b.get("level")
+        account_level = str(level) if level not in (None, "") else ""
+        direction = _balance_direction(closing_debit, closing_credit)
+        return (
+            str(b.get("project_id") or project_id),
+            str(b.get("company") or ""),
+            str(b.get("period") or ""),
+            str(b.get("account_code") or ""),
+            str(b.get("account_name") or ""),
+            account_level,
+            direction,
+            opening_debit,
+            opening_credit,
+            period_debit,
+            period_credit,
+            closing_debit,
+            closing_credit,
+            "active",
+            created_at,
+        )
+
+    def import_vouchers(
+        self,
+        *,
+        batch_id: str,
+        vouchers: Iterable[Dict[str, Any]],
+        project_id: str = DEFAULT_PROJECT_ID,
+    ) -> int:
+        """把 ledger-standard 的凭证聚合行写进 vouchers（迁移接线用）。返回行数。"""
+        self._ensure_batch(batch_id)
+        rows = list(vouchers)
+        with self._conn:
+            for v in rows:
+                company = str(v.get("company") or "")
+                period = str(v.get("period") or "")
+                voucher_no = str(v.get("voucher") or "")
+                self._conn.execute(
+                    """
+                    INSERT INTO vouchers
+                        (batch_id, voucher_key, project_id, company, period, voucher_no,
+                         date, summary, attachments_declared_items,
+                         attachments_declared_sheets, debit_total, credit_total,
+                         line_count, status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        batch_id,
+                        voucher_key(company, period, voucher_no),
+                        str(v.get("project_id") or project_id),
+                        company,
+                        period,
+                        voucher_no,
+                        str(v.get("date") or "") or None,
+                        None,
+                        None,
+                        None,
+                        normalize_amount(v.get("debit_total"), "debit_total"),
+                        normalize_amount(v.get("credit_total"), "credit_total"),
+                        _to_int(v.get("entry_count"), "entry_count"),
+                        "active",
+                    ),
+                )
+        return len(rows)
+
+    def import_issues(
+        self,
+        *,
+        batch_id: str,
+        issues: Iterable[Dict[str, Any]],
+        source: str,
+        project_id: str = DEFAULT_PROJECT_ID,
+    ) -> int:
+        """把工具产出的问题写进 issues（迁移接线用，导入型带 batch_id）。返回行数。"""
+        self._ensure_batch(batch_id)
+        rows = list(issues)
+        imported_at = _now()
+        with self._conn:
+            for i in rows:
+                self._conn.execute(
+                    _ISSUE_INSERT_SQL,
+                    self._normalize_issue(i, imported_at, project_id, source, batch_id),
+                )
+        return len(rows)
+
+    def _normalize_issue(
+        self,
+        i: Dict[str, Any],
+        created_at: str,
+        project_id: str,
+        source: str,
+        batch_id: Any,
+    ) -> tuple:
+        location = i.get("location") or {}
+        rows = location.get("rows") or []
+        location_rows = json.dumps([int(r) for r in rows], ensure_ascii=False) if rows else "[]"
+        issue_key = str(i.get("issue_key") or "")
+        if not issue_key:
+            raise StoreError("issue 缺 issue_key")
+        return (
+            batch_id,
+            issue_key,
+            str(i.get("id") or "") or None,
+            str(i.get("project_id") or project_id),
+            str(i.get("rule") or i.get("rule_code") or ""),
+            str(i.get("severity") or ""),
+            str(i.get("category") or "") or None,
+            str(i.get("title") or ""),
+            str(i.get("detail") or "") or None,
+            str(i.get("company") or "") or None,
+            str(i.get("period") or "") or None,
+            str(i.get("voucher") or "") or None,
+            str(location.get("file") or "") or None,
+            str(location.get("sheet") or "") or None,
+            location_rows,
+            str(i.get("evidence") or "") or None,
+            None,
+            "open",
+            None,
+            None,
+            created_at,
+            source,
+        )
+
+    def upsert_period_coverage(
+        self,
+        *,
+        company: str,
+        period: str,
+        ledger_batch_id: Optional[str] = None,
+        balance_batch_id: Optional[str] = None,
+        project_id: str = DEFAULT_PROJECT_ID,
+    ) -> None:
+        """公司×月份覆盖 upsert：只补非空侧，coverage_status 由两侧齐全与否推导。"""
+        with self._conn:
+            row = self._conn.execute(
+                "SELECT * FROM period_coverage WHERE project_id = ? AND company = ? AND period = ?",
+                (project_id, company, period),
+            ).fetchone()
+            if row is None:
+                self._conn.execute(
+                    """
+                    INSERT INTO period_coverage
+                        (project_id, company, period, ledger_batch_id, balance_batch_id,
+                         coverage_status)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        project_id,
+                        company,
+                        period,
+                        ledger_batch_id,
+                        balance_batch_id,
+                        _coverage_status(ledger_batch_id, balance_batch_id),
+                    ),
+                )
+            else:
+                new_ledger = ledger_batch_id if ledger_batch_id is not None else row["ledger_batch_id"]
+                new_balance = balance_batch_id if balance_batch_id is not None else row["balance_batch_id"]
+                self._conn.execute(
+                    """
+                    UPDATE period_coverage
+                    SET ledger_batch_id = ?, balance_batch_id = ?, coverage_status = ?
+                    WHERE id = ?
+                    """,
+                    (new_ledger, new_balance, _coverage_status(new_ledger, new_balance), row["id"]),
+                )
 
     def _normalize_entry(
         self, e: Dict[str, Any], created_at: str, project_id: str
@@ -604,6 +881,42 @@ class Store:
     def entries_at_current(self) -> List[Dict[str, Any]]:
         return self.entries_at()
 
+    def balances_at(self, version_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        """取某版本（默认当前）的标准余额行。"""
+        vid = version_id or self.current_version()
+        if vid is None:
+            return []
+        batches = self._batches_for_version(vid)
+        if not batches:
+            return []
+        qmarks = ",".join("?" * len(batches))
+        rows = self._conn.execute(
+            "SELECT * FROM balances WHERE batch_id IN (%s) ORDER BY id" % qmarks,
+            batches,
+        ).fetchall()
+        return [self._row_to_dict(r) for r in rows]
+
+    def balances_at_current(self) -> List[Dict[str, Any]]:
+        return self.balances_at()
+
+    def vouchers_at(self, version_id: Optional[str] = None) -> List[Dict[str, Any]]:
+        """取某版本（默认当前）的凭证聚合行。"""
+        vid = version_id or self.current_version()
+        if vid is None:
+            return []
+        batches = self._batches_for_version(vid)
+        if not batches:
+            return []
+        qmarks = ",".join("?" * len(batches))
+        rows = self._conn.execute(
+            "SELECT * FROM vouchers WHERE batch_id IN (%s) ORDER BY id" % qmarks,
+            batches,
+        ).fetchall()
+        return [self._row_to_dict(r) for r in rows]
+
+    def vouchers_at_current(self) -> List[Dict[str, Any]]:
+        return self.vouchers_at()
+
     @staticmethod
     def _row_to_dict(r: sqlite3.Row) -> Dict[str, Any]:
         d = {k: r[k] for k in r.keys()}
@@ -632,6 +945,137 @@ class Store:
             "SELECT * FROM pointer_log ORDER BY id"
         ).fetchall()
         return [self._row_to_dict(r) for r in rows]
+
+    def period_coverage(self, project_id: str = DEFAULT_PROJECT_ID) -> List[Dict[str, Any]]:
+        """读期间覆盖（HC-06 用）。"""
+        rows = self._conn.execute(
+            "SELECT * FROM period_coverage WHERE project_id = ? ORDER BY period",
+            (project_id,),
+        ).fetchall()
+        return [self._row_to_dict(r) for r in rows]
+
+    def list_issues(
+        self, source: Optional[str] = None, status: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
+        """读 issues（可按 source/status 过滤）。"""
+        sql = "SELECT * FROM issues"
+        conds: List[str] = []
+        params: List[Any] = []
+        if source:
+            conds.append("source = ?")
+            params.append(source)
+        if status:
+            conds.append("status = ?")
+            params.append(status)
+        if conds:
+            sql += " WHERE " + " AND ".join(conds)
+        sql += " ORDER BY id"
+        rows = self._conn.execute(sql, params).fetchall()
+        return [self._row_to_dict(r) for r in rows]
+
+    def sync_health_issues(self, issues: Iterable[Dict[str, Any]]) -> Dict[str, int]:
+        """体检灯幂等写 issues（source=health-check，batch_id 置空）。
+
+        与既有 health-check 问题 diff：新增 → open；既在且已 resolved → 重开为 open；
+        既在且 open/confirmed → 保持；本次消失且非 resolved → 置 resolved（auto）。
+        返回 {inserted, kept, reopened, resolved}。
+        """
+        now = _now()
+        with self._conn:
+            existing = self._conn.execute(
+                "SELECT * FROM issues WHERE source = 'health-check'"
+            ).fetchall()
+            existing_by_key = {r["issue_key"]: r for r in existing}
+            wanted: set = set()
+            inserted = kept = reopened = resolved = 0
+            for i in issues:
+                key = str(i.get("issue_key") or "")
+                wanted.add(key)
+                row = existing_by_key.get(key)
+                if row is None:
+                    self._conn.execute(
+                        _ISSUE_INSERT_SQL,
+                        self._normalize_issue(i, now, DEFAULT_PROJECT_ID, "health-check", None),
+                    )
+                    inserted += 1
+                elif row["status"] != "open":
+                    self._conn.execute(
+                        "UPDATE issues SET status = 'open', handled_at = NULL WHERE id = ?",
+                        (row["id"],),
+                    )
+                    reopened += 1
+                else:
+                    kept += 1
+            for key, row in existing_by_key.items():
+                if key not in wanted and row["status"] != "resolved":
+                    self._conn.execute(
+                        "UPDATE issues SET status = 'resolved', handler = 'auto', handled_at = ? WHERE id = ?",
+                        (now, row["id"]),
+                    )
+                    resolved += 1
+        return {"inserted": inserted, "kept": kept, "reopened": reopened, "resolved": resolved}
+
+    def update_issue_status(
+        self,
+        issue_key: str,
+        status: str,
+        *,
+        handler: str = "local",
+        evidence_check: Optional[str] = None,
+    ) -> None:
+        """更新体检灯 issue 状态（处理闭环 A5-10：confirmed/resolved），留痕。"""
+        if status not in ("confirmed", "resolved", "open"):
+            raise StoreError("issue 状态只能是 confirmed/resolved/open：%r" % status)
+        with self._conn:
+            row = self._conn.execute(
+                "SELECT * FROM issues WHERE issue_key = ? AND source = 'health-check' LIMIT 1",
+                (issue_key,),
+            ).fetchone()
+            if row is None:
+                raise StoreError("体检灯 issue 不存在：%s" % issue_key)
+            old = row["status"]
+            self._conn.execute(
+                "UPDATE issues SET status = ?, handler = ?, handled_at = ?, evidence_check = ? WHERE id = ?",
+                (status, handler, _now(), evidence_check, row["id"]),
+            )
+            self._log_operation(
+                action="update_issue",
+                target_table="issues",
+                target_key=issue_key,
+                before_value={"status": old},
+                after_value={"status": status, "evidence_check": evidence_check},
+                reason=evidence_check or "",
+            )
+
+    def set_gate_status(self, status: str, *, summary: Optional[Dict[str, Any]] = None) -> None:
+        """持久化闸门状态（存 meta['gate_status'] JSON）。"""
+        value = json.dumps(
+            {"status": status, "checked_at": _now(), "summary": summary},
+            ensure_ascii=False,
+        )
+        with self._conn:
+            row = self._conn.execute(
+                "SELECT key FROM meta WHERE key = 'gate_status'"
+            ).fetchone()
+            if row is None:
+                self._conn.execute(
+                    "INSERT INTO meta (key, value) VALUES ('gate_status', ?)", (value,)
+                )
+            else:
+                self._conn.execute(
+                    "UPDATE meta SET value = ? WHERE key = 'gate_status'", (value,)
+                )
+
+    def get_gate_status(self) -> Optional[Dict[str, Any]]:
+        row = self._conn.execute(
+            "SELECT value FROM meta WHERE key = 'gate_status'"
+        ).fetchone()
+        if row is None:
+            return None
+        try:
+            return json.loads(row["value"])
+        except (ValueError, TypeError):
+            return None
 
     def query(self, sql: str, params: Sequence[Any] = ()) -> List[Dict[str, Any]]:
         """只读 SQL 查询。用只读连接，写操作会被 SQLite 拒绝。"""
