@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/project-members.schema.json",
+  "title": "统一大模板 · 项目成员表 project_members（A1-02，先空表）",
+  "description": "成员 / 角色 / 分派范围。属「权限 / 多用户」砍掉清单，卷一标注第 17 步启用；v0.1 只留 schema 定义、建空表不动。",
+  "type": "object",
+  "required": ["project_id", "user_id", "role"],
+  "additionalProperties": false,
+  "properties": {
+    "project_id": { "$ref": "defs.schema.json#/$defs/projectId" },
+    "user_id": { "type": "string", "minLength": 1, "description": "成员 id" },
+    "role": { "$ref": "defs.schema.json#/$defs/memberRole" },
+    "assigned_account_scope": { "type": "string", "description": "分派科目范围" },
+    "assigned_task_scope": { "type": "string", "description": "分派任务范围" },
+    "status": { "type": "string", "description": "状态" }
+  }
+}

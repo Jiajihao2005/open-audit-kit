@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/balances.schema.json",
+  "title": "统一大模板 · 标准余额表 balances（A1-06，v0.1 建）",
+  "description": "标准余额（科目层级 / 期初 / 本期发生 / 期末）。列名对齐卷一 7.3（period_/closing_ + direction + account_level）。direction = 期末余额方向（派生：closing_debit − closing_credit > 0 → 借，< 0 → 贷）。供体检灯 HC-01/03/04/05。",
+  "type": "object",
+  "required": ["batch_id"],
+  "additionalProperties": false,
+  "properties": {
+    "project_id": { "$ref": "defs.schema.json#/$defs/projectId" },
+    "company": { "$ref": "defs.schema.json#/$defs/company" },
+    "period": { "$ref": "defs.schema.json#/$defs/period" },
+    "account_code": { "type": "string", "description": "科目编码" },
+    "account_name": { "type": "string", "description": "科目名称" },
+    "account_level": { "type": "string", "description": "科目层级（一级 / 末级）" },
+    "direction": { "$ref": "defs.schema.json#/$defs/direction" },
+    "opening_debit": { "$ref": "defs.schema.json#/$defs/amount", "description": "期初借方" },
+    "opening_credit": { "$ref": "defs.schema.json#/$defs/amount", "description": "期初贷方" },
+    "period_debit": { "$ref": "defs.schema.json#/$defs/amount", "description": "本期借方发生额" },
+    "period_credit": { "$ref": "defs.schema.json#/$defs/amount", "description": "本期贷方发生额" },
+    "closing_debit": { "$ref": "defs.schema.json#/$defs/amount", "description": "期末借方" },
+    "closing_credit": { "$ref": "defs.schema.json#/$defs/amount", "description": "期末贷方" },
+    "batch_id": { "$ref": "defs.schema.json#/$defs/batchId" },
+    "status": { "type": "string", "description": "状态（预留）" },
+    "created_at": { "$ref": "defs.schema.json#/$defs/timestamp" }
+  }
+}

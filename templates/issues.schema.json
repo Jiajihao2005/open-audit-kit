@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/issues.schema.json",
+  "title": "统一大模板 · 问题表 issues（A1-09，v0.1 建）",
+  "description": "问题 / 线索统一模型（体检灯 9.5 结果模型落点）。location 拆 file/sheet/rows 三列，evidence 存 JSON 引文数组。",
+  "type": "object",
+  "required": ["issue_key", "rule_code", "severity", "title", "status", "created_at", "source"],
+  "additionalProperties": false,
+  "properties": {
+    "issue_key": { "$ref": "defs.schema.json#/$defs/issueKey" },
+    "id": { "$ref": "defs.schema.json#/$defs/displayId", "description": "展示号 ISS-0001（易变）" },
+    "project_id": { "$ref": "defs.schema.json#/$defs/projectId" },
+    "rule_code": { "type": "string", "minLength": 1, "description": "规则编号（HC-01 ~ HC-06 …）" },
+    "severity": { "$ref": "defs.schema.json#/$defs/severity" },
+    "category": { "type": "string", "description": "类别" },
+    "title": { "type": "string", "minLength": 1, "description": "标题" },
+    "detail": { "type": "string", "description": "详情" },
+    "company": { "$ref": "defs.schema.json#/$defs/company" },
+    "period": { "$ref": "defs.schema.json#/$defs/period" },
+    "voucher": { "type": "string", "description": "凭证" },
+    "location_file": { "type": "string", "description": "定位：文件" },
+    "location_sheet": { "type": "string", "description": "定位：sheet" },
+    "location_rows": { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 1 }, "description": "定位：行号数组" },
+    "evidence": { "type": "array", "items": { "type": "string" }, "description": "证据引文数组 JSON" },
+    "evidence_check": { "$ref": "defs.schema.json#/$defs/evidenceCheck" },
+    "status": { "$ref": "defs.schema.json#/$defs/issueStatus" },
+    "handler": { "type": "string", "description": "处理人" },
+    "handled_at": { "$ref": "defs.schema.json#/$defs/timestamp" },
+    "created_at": { "$ref": "defs.schema.json#/$defs/timestamp" },
+    "source": { "$ref": "defs.schema.json#/$defs/issueSource" }
+  }
+}

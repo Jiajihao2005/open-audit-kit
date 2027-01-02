@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/rules.schema.json",
+  "title": "统一大模板 · 规则库 rules（A1-12，v0.1 建）",
+  "description": "规则库（体检灯 6 项检查 HC-01 ~ HC-06 及后续 BA/AJ 规则的阈值参数）。v0.1 可先内嵌代码常量，建表留位。",
+  "type": "object",
+  "required": ["rule_code"],
+  "additionalProperties": false,
+  "properties": {
+    "rule_code": { "type": "string", "minLength": 1, "description": "HC-01 ~ HC-06 / BA-005 / AJ-005 …" },
+    "version": { "type": "string", "description": "规则版本" },
+    "enabled": { "type": "boolean", "description": "启用状态" },
+    "applicable_accounts": { "type": "array", "items": { "type": "string" }, "description": "适用科目" },
+    "threshold_params": { "type": "object", "description": "阈值参数 JSON" }
+  }
+}

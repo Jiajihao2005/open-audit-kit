@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/period-coverage.schema.json",
+  "title": "统一大模板 · 期间覆盖表 period_coverage（A1-04，v0.1 建）",
+  "description": "公司 × 月份覆盖（序时账 / 余额表来源批次 + 覆盖状态 + 最近体检结果），供体检灯 HC-06 覆盖完整性。",
+  "type": "object",
+  "required": ["project_id", "company", "period", "coverage_status"],
+  "additionalProperties": false,
+  "properties": {
+    "project_id": { "$ref": "defs.schema.json#/$defs/projectId" },
+    "company": { "$ref": "defs.schema.json#/$defs/company" },
+    "period": { "$ref": "defs.schema.json#/$defs/period" },
+    "ledger_batch_id": { "$ref": "defs.schema.json#/$defs/batchId", "description": "序时账覆盖的来源批次（空 = 未覆盖）" },
+    "balance_batch_id": { "$ref": "defs.schema.json#/$defs/batchId", "description": "余额表覆盖的来源批次（空 = 未覆盖）" },
+    "coverage_status": { "$ref": "defs.schema.json#/$defs/coverageStatus" },
+    "last_check_result": { "type": "string", "description": "最近体检结果" }
+  }
+}

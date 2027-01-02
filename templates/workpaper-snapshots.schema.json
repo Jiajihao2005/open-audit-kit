@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/workpaper-snapshots.schema.json",
+  "title": "统一大模板 · 底稿快照表 workpaper_snapshots（A1-11，只留定义）",
+  "description": "底稿快照。属 v0.4+；v0.1 只留定义不建表。",
+  "type": "object",
+  "required": ["snapshot_id"],
+  "additionalProperties": false,
+  "properties": {
+    "snapshot_id": { "type": "string", "minLength": 1, "description": "快照主键" },
+    "project_id": { "$ref": "defs.schema.json#/$defs/projectId" },
+    "version": { "type": "string", "description": "数据版本号" },
+    "generated_at": { "$ref": "defs.schema.json#/$defs/timestamp" },
+    "trigger": { "$ref": "defs.schema.json#/$defs/snapshotTrigger" },
+    "file_path": { "type": "string", "description": "快照文件路径" },
+    "section_status": { "type": "object", "description": "各部分状态 JSON" }
+  }
+}

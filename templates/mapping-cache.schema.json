@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/mapping-cache.schema.json",
+  "title": "统一大模板 · 映射缓存 mapping_cache（A1-12，v0.1 建）",
+  "description": "表头指纹 → mapping 缓存（7.6：确认过的 mapping 下次同格式 0 次 AI）。独立表。",
+  "type": "object",
+  "required": ["fingerprint", "mapping"],
+  "additionalProperties": false,
+  "properties": {
+    "fingerprint": { "type": "string", "minLength": 1, "description": "表头指纹哈希" },
+    "mapping": { "type": "object", "description": "列 → 字段 mapping JSON" },
+    "company": { "$ref": "defs.schema.json#/$defs/company" },
+    "kind": { "type": "string", "description": "表类型（序时账 / 余额表等）" },
+    "confirmed_at": { "$ref": "defs.schema.json#/$defs/timestamp" },
+    "hit_count": { "type": "integer", "minimum": 0, "description": "命中次数" }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/adjustments.schema.json",
+  "title": "统一大模板 · 调整表 adjustments（A1-10，只留定义）",
+  "description": "调整层（D-07：叠加不是覆盖）。属 v0.7；v0.1 只留 schema 定义不建表。",
+  "type": "object",
+  "required": ["adjustment_id", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "adjustment_id": { "type": "string", "minLength": 1, "description": "调整主键" },
+    "round": { "type": "integer", "minimum": 1, "description": "调整轮次（R1 / R2 …）" },
+    "project_id": { "$ref": "defs.schema.json#/$defs/projectId" },
+    "summary": { "type": "string", "description": "调整说明" },
+    "account_code": { "type": "string", "description": "科目编码" },
+    "account_name": { "type": "string", "description": "科目名称" },
+    "debit": { "$ref": "defs.schema.json#/$defs/amount", "description": "调整借方" },
+    "credit": { "$ref": "defs.schema.json#/$defs/amount", "description": "调整贷方" },
+    "issue_ref": { "type": "string", "description": "关联 issue_key" },
+    "basis": { "type": "string", "description": "依据" },
+    "status": { "$ref": "defs.schema.json#/$defs/adjustmentStatus" },
+    "created_by": { "type": "string", "description": "创建人" },
+    "created_at": { "$ref": "defs.schema.json#/$defs/timestamp" },
+    "batch_id": { "$ref": "defs.schema.json#/$defs/batchId" }
+  }
+}

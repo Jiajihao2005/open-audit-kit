@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/vouchers.schema.json",
+  "title": "统一大模板 · 凭证表 vouchers（A1-07，v0.1 建）",
+  "description": "凭证聚合（凭证级事实，供 HC-02 借贷平衡按凭证分组）。注意：本文件是「凭证聚合表」，与交换层契约 voucher.schema.json（单张凭证文档，含 entries 数组）不同文件、不同层，勿混。",
+  "type": "object",
+  "required": ["voucher_key", "company", "voucher_no", "debit_total", "credit_total", "line_count", "batch_id", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "voucher_key": { "$ref": "defs.schema.json#/$defs/voucherKey" },
+    "project_id": { "$ref": "defs.schema.json#/$defs/projectId" },
+    "company": { "$ref": "defs.schema.json#/$defs/company" },
+    "period": { "$ref": "defs.schema.json#/$defs/period" },
+    "voucher_no": { "type": "string", "minLength": 1, "description": "凭证号" },
+    "date": { "$ref": "defs.schema.json#/$defs/date" },
+    "summary": { "type": "string", "description": "凭证摘要（可空）" },
+    "attachments_declared_items": { "type": "integer", "minimum": 0, "description": "附件件数（凭证上写的「附件 N 件」）" },
+    "attachments_declared_sheets": { "type": "integer", "minimum": 0, "description": "附件张数（「M 张」）" },
+    "debit_total": { "$ref": "defs.schema.json#/$defs/amount", "description": "借方合计" },
+    "credit_total": { "$ref": "defs.schema.json#/$defs/amount", "description": "贷方合计" },
+    "line_count": { "type": "integer", "minimum": 1, "description": "分录行数" },
+    "batch_id": { "$ref": "defs.schema.json#/$defs/batchId" },
+    "status": { "$ref": "defs.schema.json#/$defs/voucherStatus" }
+  }
+}

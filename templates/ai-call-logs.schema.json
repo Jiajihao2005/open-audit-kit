@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/ai-call-logs.schema.json",
+  "title": "统一大模板 · AI 调用台账 ai_call_logs（A1-11，只留定义）",
+  "description": "AI 调用台账（D-05：每次 AI 调用记 input_hash / prompt_version / model）。v0.1 若启用 mapping-suggest 则建表，否则只留定义。",
+  "type": "object",
+  "required": ["call_id"],
+  "additionalProperties": false,
+  "properties": {
+    "call_id": { "type": "string", "minLength": 1, "description": "调用主键" },
+    "project_id": { "$ref": "defs.schema.json#/$defs/projectId" },
+    "task_type": { "type": "string", "description": "任务类型" },
+    "model": { "type": "string", "description": "模型" },
+    "protocol": { "type": "string", "description": "协议" },
+    "prompt_version": { "type": "string", "description": "prompt 版本" },
+    "input_hash": { "type": "string", "description": "输入哈希" },
+    "output_summary": { "type": "string", "description": "输出摘要" },
+    "validation_result": { "type": "string", "description": "校验结果" },
+    "human_confirm": { "type": "boolean", "description": "是否人工确认" },
+    "created_at": { "$ref": "defs.schema.json#/$defs/timestamp" }
+  }
+}

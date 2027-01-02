@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/templates.schema.json",
+  "title": "统一大模板 · 模板库 templates（A1-12，只留定义）",
+  "description": "底稿模板 / 行业模板（属 v0.4+）。v0.1 只留定义不建表。",
+  "type": "object",
+  "required": ["template_id"],
+  "additionalProperties": false,
+  "properties": {
+    "template_id": { "type": "string", "minLength": 1, "description": "模板主键" },
+    "kind": { "type": "string", "description": "底稿模板 / 行业模板" },
+    "industry": { "type": "string", "description": "适用行业" },
+    "file_path": { "type": "string", "description": "文件路径" },
+    "version": { "type": "string", "description": "模板版本" }
+  }
+}

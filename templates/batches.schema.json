@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/batches.schema.json",
+  "title": "统一大模板 · 批次表 batches（A1-03，v0.1 建）",
+  "description": "一次上传 = 一个来源批次（哈希 / 识别 / 状态）。D-02 整包替换 + 快照；撤销 = 指针回退，不是增量逆操作。合并引擎字段（冲突清单 / 覆盖矩阵）不在本表。",
+  "type": "object",
+  "required": ["batch_id", "project_id", "file_sha256", "uploaded_at", "batch_type", "merge_status"],
+  "additionalProperties": false,
+  "properties": {
+    "batch_id": { "$ref": "defs.schema.json#/$defs/batchId" },
+    "project_id": { "$ref": "defs.schema.json#/$defs/projectId" },
+    "file_name": { "type": "string", "description": "原文件名" },
+    "file_sha256": { "$ref": "defs.schema.json#/$defs/sha256" },
+    "file_size": { "type": "integer", "minimum": 0, "description": "文件大小（字节）" },
+    "uploaded_by": { "type": "string", "description": "上传人" },
+    "uploaded_at": { "$ref": "defs.schema.json#/$defs/timestamp" },
+    "detected_company": { "type": "string", "description": "识别出的公司名" },
+    "detected_tax_id": { "type": "string", "description": "识别出的税号" },
+    "period_start": { "$ref": "defs.schema.json#/$defs/period", "description": "识别期间起" },
+    "period_end": { "$ref": "defs.schema.json#/$defs/period", "description": "识别期间止" },
+    "row_count": { "type": "integer", "minimum": 0, "description": "行数" },
+    "batch_type": { "$ref": "defs.schema.json#/$defs/batchType" },
+    "merge_status": { "$ref": "defs.schema.json#/$defs/mergeStatus" },
+    "merged_at": { "$ref": "defs.schema.json#/$defs/timestamp" },
+    "reverted_at": { "$ref": "defs.schema.json#/$defs/timestamp" },
+    "reverted_by": { "type": "string", "description": "撤销人" },
+    "note": { "type": "string", "description": "备注" }
+  }
+}

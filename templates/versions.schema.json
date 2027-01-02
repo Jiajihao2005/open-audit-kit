@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/versions.schema.json",
+  "title": "统一大模板 · 版本表 versions（A1-11，v0.1 建）",
+  "description": "版本（D-02 整包替换 + 快照；10.1 三层留痕第一层）。对齐 store WIP 的 version 表语义，物理「版本链 + current_version 指针」属 DDL 层。",
+  "type": "object",
+  "required": ["version_id", "created_at"],
+  "additionalProperties": false,
+  "properties": {
+    "version_id": { "type": "string", "minLength": 1, "description": "版本主键" },
+    "project_id": { "$ref": "defs.schema.json#/$defs/projectId" },
+    "version_no": { "type": "string", "description": "版本号（v0 / v1 / …）" },
+    "what_changed": { "$ref": "defs.schema.json#/$defs/whatChanged" },
+    "source_batches": { "type": "array", "items": { "$ref": "defs.schema.json#/$defs/batchId" }, "description": "参与批次列表" },
+    "created_at": { "$ref": "defs.schema.json#/$defs/timestamp" },
+    "note": { "type": "string", "description": "备注" }
+  }
+}

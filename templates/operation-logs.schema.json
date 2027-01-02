@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/operation-logs.schema.json",
+  "title": "统一大模板 · 操作留痕表 operation_logs（A1-11，v0.1 建）",
+  "description": "操作留痕（谁 / 何时 / 做了什么 / 前后值），金标准 4「传错 / 改过可查」。单机版 user 默认 local，可 system/ai。",
+  "type": "object",
+  "required": ["log_id", "action", "created_at"],
+  "additionalProperties": false,
+  "properties": {
+    "log_id": { "type": "string", "minLength": 1, "description": "留痕主键" },
+    "project_id": { "$ref": "defs.schema.json#/$defs/projectId" },
+    "user": { "type": "string", "description": "谁（单机版默认 local；或 system / ai）" },
+    "action": { "type": "string", "minLength": 1, "description": "动作（upload / merge / revert / fix / confirm …）" },
+    "target_table": { "type": "string", "description": "目标表" },
+    "target_key": { "type": "string", "description": "目标稳定 key" },
+    "before_value": { "description": "改前值（任意 JSON）" },
+    "after_value": { "description": "改后值（任意 JSON）" },
+    "reason": { "type": "string", "description": "原因" },
+    "created_at": { "$ref": "defs.schema.json#/$defs/timestamp" }
+  }
+}

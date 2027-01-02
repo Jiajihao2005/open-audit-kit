@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/attachments.schema.json",
+  "title": "统一大模板 · 附件索引表 attachments（A1-08，只留定义）",
+  "description": "附件索引（OCR / 附件解析属 D1，后置；v0.1 不导附件，只留 schema 定义不建表）。7.4：attachment 用 sha256 文件哈希作稳定 id。",
+  "type": "object",
+  "required": ["attachment_id", "file_name", "file_hash", "file_type"],
+  "additionalProperties": false,
+  "properties": {
+    "attachment_id": { "type": "string", "minLength": 1, "description": "附件 id（以文件 sha256 为稳定 id）" },
+    "project_id": { "$ref": "defs.schema.json#/$defs/projectId" },
+    "file_name": { "type": "string", "minLength": 1, "description": "文件名" },
+    "file_hash": { "$ref": "defs.schema.json#/$defs/sha256" },
+    "file_type": { "type": "string", "description": "pdf / ofd / xlsx / jpg / …（开放集）" },
+    "page_count": { "type": "integer", "minimum": 1, "description": "页数" },
+    "storage_path": { "type": "string", "description": "存储路径" },
+    "upload_by": { "type": "string", "description": "上传人" },
+    "upload_at": { "$ref": "defs.schema.json#/$defs/timestamp" },
+    "kind": { "$ref": "defs.schema.json#/$defs/attachmentKind" },
+    "voucher_no": { "type": "string", "description": "关联凭证号" },
+    "entry_key": { "$ref": "defs.schema.json#/$defs/entryKey", "description": "关联分录" },
+    "ocr_status": { "type": "string", "description": "OCR 状态" },
+    "extract_method": { "$ref": "defs.schema.json#/$defs/extractMethod" }
+  }
+}

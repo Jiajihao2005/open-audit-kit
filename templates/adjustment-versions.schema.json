@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/adjustment-versions.schema.json",
+  "title": "统一大模板 · 调整版本表 adjustment_versions（A1-10，只留定义）",
+  "description": "每轮调整的版本（本轮采纳哪些 adjustment_id）。属 v0.7；v0.1 只留定义不建表。",
+  "type": "object",
+  "required": ["version_id"],
+  "additionalProperties": false,
+  "properties": {
+    "version_id": { "type": "string", "minLength": 1, "description": "版本主键" },
+    "project_id": { "$ref": "defs.schema.json#/$defs/projectId" },
+    "round": { "type": "integer", "minimum": 1, "description": "轮次" },
+    "applied_adjustments": { "type": "array", "items": { "type": "string" }, "description": "本轮采纳的 adjustment_id 列表" },
+    "created_at": { "$ref": "defs.schema.json#/$defs/timestamp" },
+    "base_version": { "type": "string", "description": "叠加前的基础版本" },
+    "note": { "type": "string", "description": "备注" }
+  }
+}

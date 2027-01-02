@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/defs.schema.json",
+  "title": "统一大模板 · 共享定义（$defs）",
+  "description": "16 张核心表共用的定义：金额正则、稳定 key 格式、维度格式、状态枚举。各表 schema 通过 $ref 引用这里，不复制粘贴。分层：ledger-entry/voucher（交换层）⊆ 各表 schema（权威口径）⊆ store DDL（物理层，A2 落地）。",
+  "$defs": {
+    "amount": {
+      "type": "string",
+      "pattern": "^-?[0-9]+\\.[0-9]{2}$",
+      "description": "金额：两位小数字符串，单位元，禁 float；存储用字符串，计算用 Decimal"
+    },
+    "entryKey": {
+      "type": "string",
+      "pattern": "^ek_[0-9a-f]{12}$",
+      "description": "分录稳定 key = ek_ + sha1(company|period|voucher|line|account_code|debit|credit)[:12]，跨版本引用用这个，不用展示序号"
+    },
+    "issueKey": {
+      "type": "string",
+      "pattern": "^ik_[0-9a-f]{12}$",
+      "description": "问题稳定 key = ik_ + sha1(rule|company|period|voucher|sorted(rows)|title)[:12]"
+    },
+    "voucherKey": {
+      "type": "string",
+      "pattern": "^vk_[0-9a-f]{12}$",
+      "description": "凭证稳定 key = vk_ + sha1(company|period|voucher_no)[:12]"
+    },
+    "batchId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "批次 id = 时间戳 + 短哈希"
+    },
+    "projectId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "项目主键（单机版一个库一个项目，固定值）"
+    },
+    "company": {
+      "type": "string",
+      "description": "被审计单位名称"
+    },
+    "companyCode": {
+      "type": "string",
+      "description": "统一社会信用代码 / 税号"
+    },
+    "period": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+      "description": "会计期间 YYYY-MM，精确到月（月份 01-12）"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "日期 YYYY-MM-DD"
+    },
+    "timestamp": {
+      "type": "string",
+      "minLength": 1,
+      "description": "ISO 8601 时间戳字符串"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "文件 sha256 哈希（64 位小写十六进制）"
+    },
+    "year": {
+      "type": "string",
+      "pattern": "^[0-9]{4}$",
+      "description": "会计年度（派生，不落库，由 period 派生）"
+    },
+    "month": {
+      "type": "string",
+      "pattern": "^[0-9]{2}$",
+      "description": "月份（派生，不落库，由 period 派生）"
+    },
+    "displayId": {
+      "type": "string",
+      "description": "展示序号（易变，仅排序/显示，不跨版本引用）"
+    },
+    "projectStatus": {
+      "enum": ["立项", "进行中", "复核中", "归档"]
+    },
+    "memberRole": {
+      "enum": ["partner", "manager", "senior", "staff", "qc"]
+    },
+    "batchType": {
+      "enum": ["序时账", "余额表", "凭证包", "发票", "合同", "流水", "其他"]
+    },
+    "mergeStatus": {
+      "enum": ["received", "previewing", "merged", "blocked", "duplicate", "reverted"]
+    },
+    "coverageStatus": {
+      "enum": ["完整", "部分", "缺失", "冲突"]
+    },
+    "entryStatus": {
+      "enum": ["active", "superseded", "conflict", "excluded"]
+    },
+    "direction": {
+      "enum": ["借", "贷"]
+    },
+    "voucherStatus": {
+      "enum": ["正常", "草稿", "作废", "红冲"]
+    },
+    "attachmentKind": {
+      "enum": ["发票", "合同", "回单", "审批单", "其他"]
+    },
+    "extractMethod": {
+      "enum": ["pdf-text", "ofd-xml", "xlsx", "ocr", "manual"]
+    },
+    "severity": {
+      "enum": ["high", "medium", "low", "info"]
+    },
+    "issueStatus": {
+      "enum": ["open", "confirmed", "excluded", "transferred", "resolved"]
+    },
+    "issueSource": {
+      "enum": ["rule", "ai", "manual"]
+    },
+    "evidenceCheck": {
+      "enum": ["pass", "fail"]
+    },
+    "adjustmentStatus": {
+      "enum": ["proposed", "accepted", "posted", "rejected", "void"]
+    },
+    "snapshotTrigger": {
+      "enum": ["自动刷新", "手动刷新", "导出"]
+    },
+    "whatChanged": {
+      "enum": ["合并", "调整", "撤销", "手动"]
+    }
+  }
+}

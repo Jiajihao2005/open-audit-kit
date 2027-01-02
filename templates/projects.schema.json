@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shenji.local/templates/projects.schema.json",
+  "title": "统一大模板 · 项目表 projects（A1-01，v0.1 建）",
+  "description": "项目档案（单机版一个库一个项目，project_id 固定值）。分层：ledger-entry/voucher（交换层）⊆ 本 schema（权威口径）⊆ store DDL（物理层）。物理自增 id / 索引属 DDL 层，不在本 schema。",
+  "type": "object",
+  "required": ["project_id", "project_name", "company", "period_start", "period_end", "status", "created_at"],
+  "additionalProperties": false,
+  "properties": {
+    "project_id": { "$ref": "defs.schema.json#/$defs/projectId", "description": "项目主键" },
+    "project_name": { "type": "string", "minLength": 1, "description": "项目名称" },
+    "company": { "$ref": "defs.schema.json#/$defs/company" },
+    "company_code": { "$ref": "defs.schema.json#/$defs/companyCode" },
+    "industry": { "type": "string", "description": "行业" },
+    "accounting_standard": { "type": "string", "description": "会计准则（企业 / 小企业 / 其他）" },
+    "period_start": { "$ref": "defs.schema.json#/$defs/period", "description": "审计期间起（YYYY-MM）" },
+    "period_end": { "$ref": "defs.schema.json#/$defs/period", "description": "审计期间止（YYYY-MM）" },
+    "report_type": { "type": "string", "description": "报告类型" },
+    "priority": { "type": "string", "description": "优先级" },
+    "status": { "$ref": "defs.schema.json#/$defs/projectStatus" },
+    "created_by": { "type": "string", "description": "创建人" },
+    "created_at": { "$ref": "defs.schema.json#/$defs/timestamp" },
+    "updated_by": { "type": "string", "description": "更新人" },
+    "updated_at": { "$ref": "defs.schema.json#/$defs/timestamp" }
+  }
+}
