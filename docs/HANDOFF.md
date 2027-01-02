@@ -47,6 +47,25 @@
 - `sample-select` / `sample-test` 抽凭（只有设计稿 [SAMPLING.md](SAMPLING.md)）
 - 权限、审计轨迹、上传到别的机器（工作台目前是单机本地、无鉴权）
 
+
+
+## 现在（2027-01-02）
+
+**下一件动手做：`mapping-suggest`。** 完整顺序见 [ROADMAP.md](ROADMAP.md) 的「下一步（v0.2，按顺序）」：
+
+1. `mapping-suggest`（现在做）
+2. `template-import`
+3. `store` SQLite + 版本 + 数据浏览器 + 只读 SQL
+4. `sample-select` / `sample-test`
+5. `adjustment-import`
+6. `ai-review-notes`
+7. 问数 / 聊天
+
+范围约定：只收完整序时账（同公司同期间全科目全凭证）+ 同期间科目余额表；
+**不做分片自动拼接**；`account_detail` 只出标准数据。新决定见 [DECISIONS.md](DECISIONS.md) D-17 / D-18。
+
+下面旧编号的「下一步」留作设计参考；按上面这个顺序走。
+
 ## 下一步，按这个顺序
 
 ### 1. 稳定 ID — ✅ 已完成（2026-12-31）
